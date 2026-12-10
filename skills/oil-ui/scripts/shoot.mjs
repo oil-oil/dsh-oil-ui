@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 给设计小样截图、录屏和做基本检查。只依赖 Node 22+ 和本机的 Chrome / Chromium / Edge。
 // 用法见 references/tools.md；`node shoot.mjs --help` 打印同样的说明。
+import { AsyncLocalStorage } from "node:async_hooks";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -21,13 +22,16 @@ const HELP = `常用命令：
 
   --out <目录>          输出目录，默认 ./shots
   --root <目录>         本地页面的静态服务根目录，默认按页面和 cwd 推断；共享资源用项目根
-  --size <尺寸,...>     默认 390x844；desktop=1440x900，phone/mobile=390x844，可混用数字尺寸
+  --size <尺寸,...>     默认 390x844；desktop=1440x900，phone/mobile=390x844，可混用数字尺寸；末尾加 :full 单独截该尺寸整页（如 desktop,desktop:full,mobile）
   --states <a,b,...>    依次用 ?state=<名字> 打开并各截一张；页面本来就读这个参数时才用，交互后的画面用 --steps
   --param <名字>        状态参数名，默认 state
   --query <查询参数>    给地址加参数，例如 --query "a=1&b=2"；可和 --states 一起用
   --zoom <倍数,...>     默认 1；例如 --zoom 1,2，每个倍数各出一套；配 --evidence 时覆盖默认截图倍数
   --full                截整页，默认只截视口；页面在内部容器里滚动或有贴住视口的固定外壳时会提示改截视口
   --selector <选择器>   只截匹配元素的区域，自动滚入视口；不与 --full、--record、--frames、--motion、--entry、--evidence 同用
+  --review-pack         保留 PNG 原图的同时，另出一份单边 ≤1600px 的轻量 WebP 评审图（<名>-review.webp）
+  --concurrency <数量>  多尺寸/多目标并发标签页上限（1–16，默认 4）
+  --font-wait <毫秒>    外链字体等待上限，默认 1200（0 表示不等待字体）
   --thumb               快速缩略图：按 0.5 倍分辨率截视口，缩短等待并跳过可读性检查
   --mask                另截一份遮掉全部文字的版本
   --sheet               把状态拼成并排图，配合 --mask 再拼遮字版
@@ -41,7 +45,7 @@ const HELP = `常用命令：
   --evidence            一次取齐状态截图、并排图和遮字并排图、首状态 2 倍图、动效探测、
                         首次出场录屏和每组动作录屏；显式 --zoom 按倍数截每个状态；一项失败仍继续
   --compare <参考图>    截图与 png/jpg/webp 参考图出四格对比和九宫格差异报告
-  --wait <毫秒>         页面加载后等待时间，默认 400；截图另等有限动画，最多 2 秒
+  --wait <毫秒>         显式指定页面加载后等待时间；静态截图未传时自动快结算，录屏/动效默认 400
   --timeout-scale <倍数> 整体放宽协议、启动和编码超时，例如 --timeout-scale 2；默认 1
   --dry-run             只检查选项和动作写法，输出解析 JSON，不启动浏览器
   --stitch <图片>       拼图，不需要页面：可写多次，每张后面可接 --label <标注>；输出 stitch.png，--columns <列数> 默认 2
@@ -265,19 +269,19 @@ if (!args.length || args.includes("--help") || args.includes("-h")) { console.lo
 const opt = { out: "shots", size: "390x844", param: "state", zoom: "1", hold: "1200", wait: "400" };
 const options = [...HELP.matchAll(/^  (--\S+)/gm)].map((m) => m[1]);
 options.push("--label", "--columns", "--frames");
-const booleanOptions = new Set(["full", "thumb", "mask", "sheet", "record", "motion", "entry", "evidence", "dry-run", "force", "no-sheet"]);
+const booleanOptions = new Set(["full", "thumb", "mask", "sheet", "record", "motion", "entry", "evidence", "dry-run", "force", "no-sheet", "review-pack"]);
 const flags = new Set(), stepsInputs = [], positional = [], suppliedOptions = new Set(), stitchInputs = [];
 let lastFlag = null;
 for (let i = 0; i < args.length; i++) {
   // Only numeric options accept a glued value; --out123 and switches keep their old errors.
-  const gluedNumber = args[i].match(/^(--(?:hold|wait|zoom|timeout-scale|columns|frames|match-width|scale))((?:\d|\.\d)[\s\S]*)$/);
+  const gluedNumber = args[i].match(/^(--(?:hold|wait|zoom|timeout-scale|columns|frames|match-width|scale|concurrency|font-wait))((?:\d|\.\d)[\s\S]*)$/);
   const a = gluedNumber ? `${gluedNumber[1]}=${gluedNumber[2]}` : args[i];
   if (a.startsWith("--")) {
     const equal = a.indexOf("="), option = equal < 0 ? a : a.slice(0, equal), key = option.slice(2);
     if (!options.includes(option) && key !== "force") {
       const glued = options.find((o) => a.startsWith(o) && /^\d/.test(a.slice(o.length)));
       const suggestion = glued ? `${glued} ${a.slice(glued.length)}` : closest(option, options);
-      const examples = { out: "shots", size: "desktop", states: "idle,done", param: "state", query: '"a=1&b=2"', zoom: "1,2", mark: '"1=.open"', steps: '"click .open"', hold: "1000", compare: "ref.png", wait: "400", stitch: "before.png", label: '"修改前"', columns: "2", frames: "8", "match-width": "240", scale: "80%", crop: '"0,0,800,600"' };
+      const examples = { out: "shots", size: "desktop", states: "idle,done", param: "state", query: '"a=1&b=2"', zoom: "1,2", mark: '"1=.open"', steps: '"click .open"', hold: "1000", compare: "ref.png", wait: "400", stitch: "before.png", label: '"修改前"', columns: "2", frames: "8", "match-width": "240", scale: "80%", crop: '"0,0,800,600"', concurrency: "4", "font-wait": "1200" };
       const example = glued ? suggestion : `${suggestion}${examples[suggestion.slice(2)] ? " " + examples[suggestion.slice(2)] : ""}`;
       fail(`不认识的选项 ${a}；是不是想写 ${example}？\n可用选项：${options.join(" ")}`);
     }
@@ -401,10 +405,14 @@ const captureMotion = flags.has("record") || opt.frames !== undefined;
 if (opt.columns !== undefined && (!/^\d+$/.test(opt.columns) || !Number.isSafeInteger(+opt.columns) || +opt.columns < 1)) fail(`--columns 需要正整数，收到 ${opt.columns}；例如 --stitch before.png --stitch after.png --columns 2`);
 if (opt.columns !== undefined && !stitching && opt.frames === undefined) fail(`--columns 需要配合 --stitch 或 --frames，收到 --columns ${opt.columns}；例如 page.html --record --frames 8 --columns 4`);
 if (flags.has("thumb")) {
-  const badThumb = [...["full", "mask", "record", "motion", "entry", "evidence"].filter((k) => flags.has(k)).map((k) => "--" + k), ...(opt.frames !== undefined ? ["--frames"] : []), ...(opt.mark ? ["--mark"] : []), ...(opt.compare ? ["--compare"] : [])];
+  const badThumb = [...["full", "mask", "record", "motion", "entry", "evidence", "review-pack"].filter((k) => flags.has(k)).map((k) => "--" + k), ...(opt.frames !== undefined ? ["--frames"] : []), ...(opt.mark ? ["--mark"] : []), ...(opt.compare ? ["--compare"] : [])];
   if (badThumb.length) fail(`--thumb 只用于快速缩略图，不和 ${badThumb.join("、")} 一起用，收到 ${badThumb.join("、")}；例如 page.html --size desktop --thumb --out shots`);
   if (!suppliedOptions.has("wait")) opt.wait = "150";
 }
+const maxConcurrency = opt.concurrency !== undefined ? Number(opt.concurrency) : 4;
+if (!Number.isInteger(maxConcurrency) || maxConcurrency < 1 || maxConcurrency > 16) fail(`--concurrency 需要 1–16 的整数，收到 ${opt.concurrency}`);
+const fontWaitMs = opt["font-wait"] !== undefined ? Number(opt["font-wait"]) : 1200;
+if (!Number.isFinite(fontWaitMs) || fontWaitMs < 0 || fontWaitMs > 30000) fail(`--font-wait 需要 0–30000 的毫秒数，收到 ${opt["font-wait"]}`);
 const notices = [];
 function deduplicate(values, key, label) {
   const seen = new Set(), removed = [];
@@ -442,15 +450,22 @@ try {
   };
   groups.forEach((g, i) => { g.reportName = names[i]; g.id = names[i] ? safeGroupFile(names[i]) : ""; });
   sizes = opt.size.split(",").map((s) => {
-    const value = ({ desktop: "1440x900", phone: "390x844", mobile: "390x844" })[s.trim()] || s.trim();
+    const trimmed = s.trim();
+    const fullSuffix = /:full$/i.test(trimmed);
+    const baseSize = fullSuffix ? trimmed.slice(0, -5).trim() : trimmed;
+    const value = ({ desktop: "1440x900", phone: "390x844", mobile: "390x844" })[baseSize] || baseSize;
     const m = value.match(/^(\d+)x(\d+)$/);
     if (!m || +m[1] < 1 || +m[2] < 1) throw new Error(`尺寸不对，收到 ${s}；例如 --size desktop,390x844`);
-    return { w: +m[1], h: +m[2] };
+    return fullSuffix ? { w: +m[1], h: +m[2], full: true } : { w: +m[1], h: +m[2] };
   });
   zooms = opt.zoom.split(",").map((s) => {
     const n = Number(s); if (!Number.isFinite(n) || n <= 0) throw new Error(`倍数不对，收到 ${s}；例如 --zoom 1,2`); return n;
   });
-  sizes = deduplicate(sizes, (s) => `${s.w}x${s.h}`, "尺寸");
+  sizes = deduplicate(sizes, (s) => `${s.w}x${s.h}${s.full ? ":full" : ""}`, "尺寸");
+  if (sizes.some((s) => s.full)) {
+    if (flags.has("thumb")) throw new Error("--thumb 只用于快速缩略图，不和 :full 一起用");
+    if (opt.selector) throw new Error("--selector 不与 :full 同用");
+  }
   zooms = deduplicate(zooms, String, "倍数");
   for (const key of ["hold", "wait"]) if (!/^\d+(?:\.\d+)?$/.test(opt[key])) throw new Error(`--${key} 需要毫秒数，收到 ${opt[key]}；例如 --${key} 1000`);
   if (opt["timeout-scale"] !== undefined && (!Number.isFinite(Number(opt["timeout-scale"])) || Number(opt["timeout-scale"]) < 1)) throw new Error(`超时倍数不对，收到 ${opt["timeout-scale"]}；例如 --timeout-scale 2`);
@@ -464,7 +479,7 @@ const timeoutMs = (ms) => Math.min(2147483647, ms * timeoutScale);
 const quoteArg = (value) => "'" + String(value).replaceAll("'", "'\\''") + "'";
 const retryCommand = `node ${quoteArg(resolve(process.argv[1]))} ${stitching ? args.map(quoteArg).join(" ") : quoteArg(target)} --timeout-scale 2`;
 let currentRetryCommand = retryCommand;
-const slowHint = () => `同时开了很多个任务时会变慢；可先单独重跑：${currentRetryCommand}`;
+const slowHint = () => `同时开了很多个任务时会变慢；可先单独重跑：${activeRetryCommand()}`;
 const states = deduplicate(opt.states ? opt.states.split(",").map((s) => s.trim()).filter(Boolean) : [null], String, "状态");
 if (!states.length) fail(`--states 没有状态，收到 ${opt.states}；例如 --states idle,done`);
 const stateIds = states.map((s, i) => !s ? "page" : /^[A-Za-z0-9_-]{1,80}$/.test(s) ? s : `state-${i + 1}-${createHash("sha256").update(s).digest("hex").slice(0, 12)}`);
@@ -593,7 +608,11 @@ async function resolveTarget(t) {
 }
 
 // ---------- 启动一个独立的临时浏览器，不碰用户自己的浏览器数据 ----------
-let ws, cleaning;
+let ws, cleaning, transportFailure = null, finishing = false;
+let mainSession = null, browserNeedsRestart = false;
+const sessionStore = new AsyncLocalStorage();
+const activeSession = () => sessionStore.getStore() || mainSession;
+const activeRetryCommand = () => activeSession()?.retryCommand || currentRetryCommand;
 let browser;
 try { browser = createChrome({ timeoutMs, prefix: "oil-shoot-", label: "shoot" }); }
 catch (error) { fail(error.message); }
@@ -616,12 +635,20 @@ catch (error) {
 }
 
 // ---------- Chrome DevTools 协议 ----------
-let currentContext = "连接浏览器", transportFailure = null, finishing = false;
+let globalContext = "连接浏览器";
+const currentCtx = () => activeSession()?.context || globalContext;
+const fallbackProblems = [];
+const getProblems = () => activeSession()?.problems || fallbackProblems;
+const clearProblems = () => { getProblems().length = 0; };
 async function during(context, work) {
-  const previous = currentContext; currentContext = context;
-  try { return await work(); } finally { currentContext = previous; }
+  const sess = activeSession();
+  if (!sess) {
+    const previous = globalContext; globalContext = context;
+    try { return await work(); } finally { globalContext = previous; }
+  }
+  const previous = sess.context; sess.context = context;
+  try { return await work(); } finally { sess.context = previous; }
 }
-let sessionId, browserNeedsRestart = false;
 let seq = 0;
 const pending = new Map(), listeners = [];
 let saveFatalReport = () => {};
@@ -636,8 +663,8 @@ function abortTransport(error) {
 }
 async function connectTransport(url) {
   ws = new WebSocket(url);
-  ws.onclose = () => abortTransport(new Error(`${currentContext}：浏览器连接意外断开，已停止执行；${slowHint()}`));
-  ws.onerror = () => abortTransport(new Error(`${currentContext}：浏览器连接出错，已停止执行；${slowHint()}`));
+  ws.onclose = () => abortTransport(new Error(`${currentCtx()}：浏览器连接意外断开，已停止执行；${slowHint()}`));
+  ws.onerror = () => abortTransport(new Error(`${currentCtx()}：浏览器连接出错，已停止执行；${slowHint()}`));
   await new Promise((ok, no) => {
     const timer = setTimeout(() => { const error = new Error(`连接浏览器：${30 * timeoutScale} 秒内没有响应；${slowHint()}`); error.code = "TRANSPORT_TIMEOUT"; no(error); abortTransport(error); }, timeoutMs(30000));
     ws.onopen = () => { clearTimeout(timer); ok(); };
@@ -654,8 +681,9 @@ async function connectTransport(url) {
   };
 }
 const send = (method, params = {}, targetSession) => new Promise((ok, no) => {
-  if (transportFailure || ws.readyState !== WebSocket.OPEN) { no(transportFailure || new Error(`${currentContext}：浏览器连接已经断开。`)); return; }
-  const id = ++seq, context = currentContext;
+  const context = currentCtx();
+  if (transportFailure || ws.readyState !== WebSocket.OPEN) { no(transportFailure || new Error(`${context}：浏览器连接已经断开。`)); return; }
+  const id = ++seq;
   // Rasterization competes with other tasks for CPU/GPU time; allow three ordinary request budgets.
   const limit = timeoutMs(method === "Page.captureScreenshot" ? 90000 : 30000);
   const timer = setTimeout(() => {
@@ -677,30 +705,72 @@ async function setupSend(...args) {
   try { return await send(...args); }
   catch (error) { if (transportFailure) { await cleanup(); process.exit(process.exitCode || 1); } throw error; }
 }
-const cdp = (method, params) => setupSend(method, params, sessionId);
-async function setupSession() {
-  const { targetId } = await setupSend("Target.createTarget", { url: "about:blank" });
-  ({ sessionId } = await setupSend("Target.attachToTarget", { targetId, flatten: true }));
-  await cdp("Page.enable");
-  await cdp("Runtime.enable");
-  await cdp("Log.enable");
-  // 记下创建失败或丢失的 WebGL 上下文：截图照样成功，画布却是空的。
-  // 先试 webgl2、失败后退回 webgl 的页面不算失败，只看最后有没有拿到。
-  await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
-    const gl = window.__oilWebgl = { failed: [], ok: [], lost: 0 };
-    const get = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
-      const ctx = get.call(this, type, ...rest);
-      if (/^(webgl2?|experimental-webgl)$/.test(type)) {
-        if (!ctx) gl.failed.push(this);
-        else if (!gl.ok.includes(this)) { gl.ok.push(this); this.addEventListener("webglcontextlost", () => gl.lost++); }
-      }
-      return ctx;
-    };
-  })()` });
+const cdp = (method, params) => setupSend(method, params, activeSession().sessionId);
+const WEBGL_HOOK_SOURCE = `(() => {
+  const gl = window.__oilWebgl = { failed: [], ok: [], lost: 0 };
+  const get = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+    const ctx = get.call(this, type, ...rest);
+    if (/^(webgl2?|experimental-webgl)$/.test(type)) {
+      if (!ctx) gl.failed.push(this);
+      else if (!gl.ok.includes(this)) { gl.ok.push(this); this.addEventListener("webglcontextlost", () => gl.lost++); }
+    }
+    return ctx;
+  };
+})()`;
+function isAutoFavicon(url) {
+  try { return new URL(url || "").pathname === "/favicon.ico"; } catch { return false; }
 }
+async function createPageSession({ newWindow = false, isolateContext = false } = {}) {
+  let browserContextId = null, targetId = null, onMessage = null;
+  try {
+    if (isolateContext) ({ browserContextId } = await setupSend("Target.createBrowserContext", { disposeOnDetach: true }));
+    ({ targetId } = await setupSend("Target.createTarget", { url: "about:blank", ...(newWindow ? { newWindow: true } : {}), ...(browserContextId ? { browserContextId } : {}) }));
+    const { sessionId: sid } = await setupSend("Target.attachToTarget", { targetId, flatten: true });
+    const sess = { targetId, browserContextId, sessionId: sid, problems: [], context: globalContext, onMessage: null };
+    onMessage = sess.onMessage = (m) => {
+      if (m.sessionId !== sid) return;
+      if (m.method === "Runtime.exceptionThrown") sess.problems.push(`脚本错误：${m.params.exceptionDetails?.exception?.description?.split("\n")[0] || m.params.exceptionDetails?.text}`);
+      if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") sess.problems.push(`控制台错误：${m.params.args.map((a) => a.value ?? a.description ?? "").join(" ").slice(0, 200)}`);
+      // Browsers ask for /favicon.ico on their own; a mockup without one has no page problem.
+      if (m.method === "Log.entryAdded" && m.params.entry.level === "error" && !isAutoFavicon(m.params.entry.url)) sess.problems.push(`加载错误：${m.params.entry.text.slice(0, 200)} ${m.params.entry.url || ""}`.trim());
+    };
+    listeners.push(onMessage);
+    await sessionStore.run(sess, async () => {
+      await cdp("Page.enable");
+      await cdp("Runtime.enable");
+      await cdp("Log.enable");
+      // 记下创建失败或丢失的 WebGL 上下文：截图照样成功，画布却是空的。
+      // 先试 webgl2、失败后退回 webgl 的页面不算失败，只看最后有没有拿到。
+      await cdp("Page.addScriptToEvaluateOnNewDocument", { source: WEBGL_HOOK_SOURCE });
+    });
+    return sess;
+  } catch (error) {
+    if (onMessage) { const idx = listeners.indexOf(onMessage); if (idx >= 0) listeners.splice(idx, 1); }
+    if (!transportFailure && ws?.readyState === WebSocket.OPEN) {
+      if (targetId) await send("Target.closeTarget", { targetId }).catch(() => {});
+      if (browserContextId) await send("Target.disposeBrowserContext", { browserContextId }).catch(() => {});
+    }
+    throw error;
+  }
+}
+async function closePageSession(sess) {
+  if (!sess) return;
+  const idx = listeners.indexOf(sess.onMessage);
+  if (idx >= 0) listeners.splice(idx, 1);
+  if (!transportFailure && ws?.readyState === WebSocket.OPEN) {
+    await send("Target.closeTarget", { targetId: sess.targetId }).catch(() => {});
+    if (sess.browserContextId) await send("Target.disposeBrowserContext", { browserContextId: sess.browserContextId }).catch(() => {});
+  }
+}
+async function setupSession() { mainSession = await createPageSession(); }
 await setupSession();
 async function restartBrowser() {
+  if (mainSession) {
+    const idx = listeners.indexOf(mainSession.onMessage);
+    if (idx >= 0) listeners.splice(idx, 1);
+    mainSession = null;
+  }
   ws.onclose = ws.onerror = ws.onmessage = null; ws.close();
   for (const request of pending.values()) { clearTimeout(request.timer); request.no(new Error("截图超时，正在重开浏览器")); }
   pending.clear();
@@ -714,18 +784,6 @@ async function restartBrowser() {
   }
 }
 
-let problems = [];
-function isAutoFavicon(url) {
-  try { return new URL(url || "").pathname === "/favicon.ico"; } catch { return false; }
-}
-listeners.push((m) => {
-  if (m.sessionId !== sessionId) return;
-  if (m.method === "Runtime.exceptionThrown") problems.push(`脚本错误：${m.params.exceptionDetails?.exception?.description?.split("\n")[0] || m.params.exceptionDetails?.text}`);
-  if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") problems.push(`控制台错误：${m.params.args.map((a) => a.value ?? a.description ?? "").join(" ").slice(0, 200)}`);
-  // Browsers ask for /favicon.ico on their own; a mockup without one has no page problem.
-  if (m.method === "Log.entryAdded" && m.params.entry.level === "error" && !isAutoFavicon(m.params.entry.url)) problems.push(`加载错误：${m.params.entry.text.slice(0, 200)} ${m.params.entry.url || ""}`.trim());
-});
-
 const evaluate = async (expression) => {
   const r = await cdp("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
   if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
@@ -738,13 +796,35 @@ async function setViewport(w, h, scale) {
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: w < 600 });
 }
 
-async function open(url, wait = Number(opt.wait)) {
-  return during(`${currentContext} / 打开页面 ${url}`, async () => {
-    let loadedListener, timer;
+async function open(url, wait = Number(opt.wait), { smartWait = false } = {}) {
+  const sess = activeSession(), sid = sess.sessionId;
+  return during(`${currentCtx()} / 打开页面 ${url}`, async () => {
+    let loadedListener, timer, fontGuardTimer;
+    let loadFired = false;
     const loaded = new Promise((ok) => {
-      loadedListener = (m) => { if (m.sessionId === sessionId && m.method === "Page.loadEventFired") ok(); };
+      const done = () => { if (!loadFired) { loadFired = true; clearTimeout(fontGuardTimer); ok(); } };
+      loadedListener = (m) => {
+        if (m.sessionId !== sid) return;
+        if (m.method === "Page.loadEventFired") { done(); return; }
+        if (m.method === "Page.domContentEventFired" && fontWaitMs >= 0 && !fontGuardTimer) {
+          // 慢速外链字体（@font-face）也会阻塞 window.onload；DOM 就绪且非字体图片已加载完后，按 --font-wait 兜底放行。
+          const checkFontOnly = async () => {
+            if (loadFired || transportFailure) return;
+            try {
+              const onlyFontsPending = await sessionStore.run(sess, () => evaluate(`(() => {
+                const imgsReady = [...document.images].every((img) => img.complete);
+                const fontLoading = Boolean(document.fonts && (document.fonts.status === "loading" || [...document.fonts].some((f) => f.status === "loading")));
+                return imgsReady && fontLoading;
+              })()`));
+              if (onlyFontsPending) { done(); return; }
+            } catch {}
+            if (!loadFired && !transportFailure) fontGuardTimer = setTimeout(checkFontOnly, 100);
+          };
+          fontGuardTimer = setTimeout(checkFontOnly, Math.max(50, fontWaitMs));
+        }
+      };
       listeners.push(loadedListener);
-      timer = setTimeout(ok, timeoutMs(15000));
+      timer = setTimeout(done, timeoutMs(15000));
     });
     try {
       let nav, retried = false;
@@ -756,11 +836,20 @@ async function open(url, wait = Number(opt.wait)) {
       // 被取消或超时都不等于打不开：浏览器自己的导航偶尔会打断这一次，只补试一次。
       if (!retried && nav.errorText === "net::ERR_ABORTED") { await sleep(300); nav = await cdp("Page.navigate", { url }); }
       if (nav.errorText) throw new Error(`打不开 ${url}：${nav.errorText}`);
+      const fontStart = Date.now();
       await loaded;
-      await evaluate(`document.fonts ? document.fonts.ready.then(() => true) : true`);
-      await sleep(wait);
+      const fontRemaining = Math.max(0, fontWaitMs - (Date.now() - fontStart));
+      if (fontRemaining > 0) {
+        await evaluate(`document.fonts ? Promise.race([document.fonts.ready.then(() => true), new Promise((ok) => setTimeout(() => ok(false), ${fontRemaining}))]) : true`);
+      }
+      if (smartWait && !suppliedOptions.has("wait")) {
+        // 静态截图智能快结算：等两帧确保首屏布局与 IntersectionObserver 触发，无运行中动画时不白等 400ms；设 120ms 上限防后台帧节流。
+        await evaluate(`Promise.race([new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(true)))), new Promise((ok) => setTimeout(() => ok(false), 120))])`);
+      } else if (wait > 0) {
+        await sleep(wait);
+      }
     } finally {
-      clearTimeout(timer); const index = listeners.indexOf(loadedListener); if (index >= 0) listeners.splice(index, 1);
+      clearTimeout(timer); clearTimeout(fontGuardTimer); const index = listeners.indexOf(loadedListener); if (index >= 0) listeners.splice(index, 1);
     }
   });
 }
@@ -792,7 +881,7 @@ async function check() {
     }
     return out;
   })()`);
-  return [...problems, ...found];
+  return [...getProblems(), ...found];
 }
 
 // ---------- 可读性与渲染提示：对比度、过小字号、过紧行高、停在透明 ----------
@@ -804,7 +893,15 @@ function lintPage() {
     stuck: "首屏有内容停在透明状态（出场动画没触发？）",
     inputZoom: "手机上输入框字号小于 16px（聚焦时 iOS 会自动放大页面）",
     dialogActions: "弹窗的操作按钮不在视口内（要滚动才够得着）",
-    boxedGroups: "用边框分组过多（首屏多块各自加框，或框里又套着几个加框的小块）",
+    boxedGroups: "用边框或静态阴影分组过多（请改用留白或微明度面块分层，避免单屏多块各自加框/投影或框里套框）",
+    filledCardWall: "浅灰画布上铺过多独立填充白卡/面块（同屏 >=4 张，请改用纯白/极淡通透画布配留白分层，仅保留 1–2 个微明度聚焦面块）",
+    aiStatusSlop: "状态用圆点+彩色字或彩色胶囊重复堆砌（请去掉装饰圆点，常规状态改用中性灰文字或极简纯文字，告警胶囊不重复堆叠）",
+    chunkySliders: "滑条或进度轨道过粗（>6px，请收细至 2–4px 轨道与克制滑块）",
+    heavyDisplayNum: "多处大号指标数字同时加粗（>=24px 且 >=600），建议与标签拉开字重层级，避免满屏粗黑读数",
+    heavyWeightOveruse: "正文与列表字重整体过重（超 35% 非标题/按钮文本用了 >=600 粗体，或超 75% 用了 >=500；请改用 400 正文与 400–500 列表，靠字号与墨色深浅而非满屏加粗拉层级）",
+    mobileChromeBloat: "移动端导航或快捷入口臃肿（固定底导限 ≤5 项，快捷入口避免 2×2 大块堆砌）",
+    decoIconCircles: "彩底小图标圆圈过多（同屏 >=3 处，请去掉装饰性彩底圆壳，直接用克制单色线性图标）",
+    bilingualLeakage: "中文页面混入英文标题或整句（请统一为自然中文，仅保留真实产品/品牌专名）",
   };
   const found = new Map();
   const describe = (el) => {
@@ -1001,30 +1098,126 @@ function lintPage() {
     add("stuck", el);
   }
 
-  // 用边框分组：四边都有可见边框、装着文字的块。首屏由多块各自加框的卡片堆成，或一块卡片里又摆着几个加框的小块。
-  // 输入框、表格、图片和浮层里的边框各有职责，不算；绝对定位的浮起块也不算。
-  const BOX_STACK = 4;
-  const framedInside = "table,dialog,[role='dialog'],[role='alertdialog'],[role='menu'],[role='listbox'],[role='tooltip'],[popover],#oil-mark";
+  // 用边框或静态阴影分组：四边都有可见边框，或带可见静态阴影/伪边框（box-shadow），装着文字的块。
+  // 首屏或同屏由多块各自加框/投影的区块堆成，或一块容器里又摆着几个加框的小块。
+  // 输入框与单控件字段壳、表格、图片、浮层、按钮以及仅画单/双侧的 0px 通栏结构线各有职责，不算；绝对定位的浮起块也不算。
+  const BOX_STACK = 3;
+  const framedInside = "table,[role='grid'],[role='treegrid'],dialog,[role='dialog'],[role='alertdialog'],[role='menu'],[role='listbox'],[role='tooltip'],[popover],#oil-mark";
+  const fieldCtrlSel = "input,select,textarea,[role='textbox'],[role='combobox'],[role='searchbox'],[contenteditable='true']";
   const framed = (el) => {
     const s = css(el);
     if (/absolute|fixed/.test(s.position)) return false;
-    return ["Top", "Right", "Bottom", "Left"].every((side) => parseFloat(s["border" + side + "Width"]) >= 1
-      && !/none|hidden/.test(s["border" + side + "Style"]) && rgba(s["border" + side + "Color"]).a >= 0.15);
+    return ["Top", "Right", "Bottom", "Left"].every((side) => parseFloat(s["border" + side + "Width"]) >= 0.5
+      && !/none|hidden/.test(s["border" + side + "Style"]) && rgba(s["border" + side + "Color"]).a >= 0.08);
   };
-  const boxes = all.filter((el) => el !== document.body && !el.matches("input,select,textarea,img,video,canvas,iframe,picture,hr")
-    && !el.closest(framedInside) && shown(el) && opacity(el) > 0.05 && (el.innerText || "").trim().length > 0 && framed(el));
+  const hasVisibleShadow = (el) => {
+    const s = css(el);
+    if (/absolute|fixed/.test(s.position) || !s.boxShadow || s.boxShadow === "none") return false;
+    return s.boxShadow.split(/,(?![^(]*\))/).some((layer) => {
+      const isInset = /\binset\b/i.test(layer);
+      const colorMatch = layer.match(/(?:rgba?|hsla?|oklch|oklab|lch|lab|hwb|color)\([^)]+\)/);
+      if (!colorMatch || rgba(colorMatch[0]).a < 0.06) return false;
+      const nums = (layer.replace(colorMatch[0], "").match(/-?[\d.]+px/g) || []).map(parseFloat);
+      if (!nums.some((n) => Math.abs(n) >= 0.5)) return false;
+      if (isInset) {
+        const [ox = 0, oy = 0, blur = 0, spread = 0] = nums;
+        if (blur === 0 && spread === 0 && ((ox !== 0) !== (oy !== 0))) return false;
+      }
+      return true;
+    });
+  };
+  const isButton = (el) => el.matches("button,[role='button']") || (el.tagName === "A" && el.getBoundingClientRect().height <= 64);
+  const isFieldWrapper = (el) => {
+    const ctrls = el.querySelectorAll(fieldCtrlSel);
+    if (!ctrls.length) return false;
+    if (el.tagName === "LABEL") return true;
+    const r = el.getBoundingClientRect();
+    return ctrls.length === 1 && r.height <= 88 && !el.querySelector("h1,h2,h3,h4,table,[role='grid']");
+  };
+  const boxes = all.filter((el) => el !== document.body && !el.matches(fieldCtrlSel + ",img,video,canvas,iframe,picture,hr")
+    && !el.closest(framedInside) && !isButton(el) && shown(el) && opacity(el) > 0.05
+    && (framed(el) || hasVisibleShadow(el)) && (el.innerText || "").trim().length > 0 && !isFieldWrapper(el));
   const sized = (el, w, h) => { const r = el.getBoundingClientRect(); return r.width >= w && r.height >= h; };
   const cards = boxes.filter((el) => sized(el, 120, 48));
   const cardSet = new Set(cards);
   const outer = cards.filter((el) => { for (let p = el.parentElement; p; p = p.parentElement) if (cardSet.has(p)) return false; return true; });
   const firstScreen = outer.filter((el) => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; });
-  if (firstScreen.length >= BOX_STACK) add("boxedGroups", firstScreen[0], "首屏 " + firstScreen.length + " 块各自加框");
+  const reportStack = (group, scope) => {
+    const hasShadowOnly = group.some((el) => !framed(el));
+    add("boxedGroups", group[0], scope + " " + group.length + (hasShadowOnly ? " 块各自加框或静态阴影" : " 块各自加框"));
+  };
+  if (firstScreen.length >= BOX_STACK) {
+    reportStack(firstScreen, "首屏");
+  } else if (outer.length >= BOX_STACK) {
+    const byTop = outer.map((el) => ({ el, r: el.getBoundingClientRect() })).sort((a, b) => a.r.top - b.r.top);
+    let best = [];
+    for (let i = 0; i < byTop.length; i++) {
+      const bandTop = byTop[i].r.top, bandBottom = bandTop + innerHeight;
+      const band = byTop.filter((item) => item.r.bottom > bandTop && item.r.top < bandBottom).map((item) => item.el);
+      if (band.length > best.length) best = band;
+    }
+    if (best.length >= BOX_STACK) reportStack(best, "同屏");
+  }
   const inner = new Map();
   for (const el of boxes) {
     if (!sized(el, 24, 24)) continue;
     for (let p = el.parentElement; p; p = p.parentElement) if (cardSet.has(p)) { inner.set(p, (inner.get(p) || 0) + 1); break; }
   }
   for (const [card, n] of inner) if (n >= 2) add("boxedGroups", card, "框里又有 " + n + " 个加框的块");
+
+  // 浅灰画布上的无框无阴影独立填充卡片墙：同屏 >=4 张与最近绘制祖先底色有明度/色差、带圆角（>=4px）的填充容器
+  const paintedAncBg = (el) => {
+    let bg = { r: 255, g: 255, b: 255, a: 1 };
+    const chain = [];
+    for (let p = el.parentElement; p; p = p.parentElement) chain.push(p);
+    for (let i = chain.length - 1; i >= 0; i--) {
+      const c = rgba(css(chain[i]).backgroundColor);
+      if (c.a > 0.01) bg = over(c, bg);
+    }
+    return bg;
+  };
+  const rgbL = ({ r, g, b }) => (Math.max(r, g, b) + Math.min(r, g, b)) / 510;
+  const filledCards = all.filter((el) => {
+    if (el === document.body || el === document.documentElement) return false;
+    if (el.matches(fieldCtrlSel + ",img,video,canvas,iframe,picture,hr,header,footer,nav,aside,main")) return false;
+    if (el.closest(framedInside) || isButton(el) || isFieldWrapper(el)) return false;
+    if (!shown(el) || opacity(el) <= 0.05) return false;
+    if (framed(el) || hasVisibleShadow(el)) return false;
+    const s = css(el);
+    if (/absolute|fixed/.test(s.position)) return false;
+    const r = el.getBoundingClientRect();
+    if (r.width < 120 || r.height < 48) return false;
+    if (r.width >= innerWidth * 0.95 && r.height >= innerHeight * 0.85) return false;
+    if ((el.innerText || "").trim().length === 0) return false;
+    const maxRadius = Math.max(
+      parseFloat(s.borderTopLeftRadius) || 0, parseFloat(s.borderTopRightRadius) || 0,
+      parseFloat(s.borderBottomRightRadius) || 0, parseFloat(s.borderBottomLeftRadius) || 0
+    );
+    if (maxRadius < 4) return false;
+    const ownBg = rgba(s.backgroundColor);
+    if (ownBg.a < 0.35) return false;
+    const ancBg = paintedAncBg(el);
+    const selfBg = over(ownBg, ancBg);
+    const lDiff = Math.abs(rgbL(selfBg) - rgbL(ancBg));
+    const cDiff = Math.max(Math.abs(selfBg.r - ancBg.r), Math.abs(selfBg.g - ancBg.g), Math.abs(selfBg.b - ancBg.b));
+    return lDiff >= 0.02 || cDiff >= 10;
+  });
+  const filledSet = new Set(filledCards);
+  const outerFilled = filledCards.filter((el) => { for (let p = el.parentElement; p; p = p.parentElement) if (filledSet.has(p)) return false; return true; });
+  const FILLED_WALL = 4;
+  const firstScreenFilled = outerFilled.filter((el) => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; });
+  if (firstScreenFilled.length >= FILLED_WALL) {
+    add("filledCardWall", firstScreenFilled[0], "首屏 " + firstScreenFilled.length + " 张独立填充卡片");
+  } else if (outerFilled.length >= FILLED_WALL) {
+    const byTopF = outerFilled.map((el) => ({ el, r: el.getBoundingClientRect() })).sort((a, b) => a.r.top - b.r.top);
+    let bestF = [];
+    for (let i = 0; i < byTopF.length; i++) {
+      const bandTop = byTopF[i].r.top, bandBottom = bandTop + innerHeight;
+      const band = byTopF.filter((item) => item.r.bottom > bandTop && item.r.top < bandBottom).map((item) => item.el);
+      if (band.length > bestF.length) bestF = band;
+    }
+    if (bestF.length >= FILLED_WALL) add("filledCardWall", bestF[0], "同屏 " + bestF.length + " 张独立填充卡片");
+  }
 
   // 打开着的表单型弹窗：提交按钮和最后一个按钮要在视口里，也不被弹窗内部的滚动区裁掉。
   const reachable = (el, root) => {
@@ -1051,6 +1244,344 @@ function lintPage() {
   }
   for (const button of missedActions) add("dialogActions", button);
 
+  // ---------- 7 条程序替代文字（Code-over-Prose）视觉卫士（连同 boxedGroups 共 8 条） ----------
+  const rgbToHsl = ({ r, g, b }) => {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+    if (max === min) return { h: 0, s: 0, l };
+    const d = max - min;
+    const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    const h = (max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60;
+    return { h, s, l };
+  };
+  const isChromatic = (c, minS = 0.22) => {
+    if (!c || c.a < 0.05) return false;
+    const chroma = Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b);
+    if (chroma < 24) return false;
+    const { s, l } = rgbToHsl(c);
+    if (l < 0.22 && chroma < 48) return false;
+    return s >= minS && l > 0.08 && l < 0.94;
+  };
+  const isRedHue = (h) => h <= 20 || h >= 340;
+  const isAlertDotHue = (h) => h <= 45 || h >= 340;
+  const isNormalTint = (c, minS = 0.22) => isChromatic(c, minS) && !isRedHue(rgbToHsl(c).h);
+  const maxInBand = (items) => {
+    const byTop = items.map((el) => ({ el, r: el.getBoundingClientRect() })).sort((a, b) => a.r.top - b.r.top);
+    let best = [];
+    for (let i = 0; i < byTop.length; i++) {
+      const top = byTop[i].r.top, bottom = top + innerHeight;
+      const band = byTop.filter((it) => it.r.bottom > top && it.r.top < bottom).map((it) => it.el);
+      if (band.length > best.length) best = band;
+    }
+    return best;
+  };
+
+  // 1) aiStatusSlop：圆点+彩色状态纯文本，以及列表/表格/同屏重复常态彩色词或彩色胶囊、同行副标题重复状态
+  const statusExemptSel = "[role='application'],[class*='leaflet'],[class*='mapboxgl'],[class*='legend'],[class*='chart'],[class*='brand'],.logo,header a,nav a,code,pre,button,[role='button'],a";
+  const isDotPseudo = (ps) => {
+    if (!ps || !ps.content || ps.content === "none" || ps.content === "normal") return false;
+    const raw = ps.content.replace(/^['"]|['"]$/g, "").trim();
+    if (/^[•●·◦]$/.test(raw)) return true;
+    const w = parseFloat(ps.width), h = parseFloat(ps.height);
+    if (!(w >= 4 && w <= 14 && h >= 4 && h <= 14)) return false;
+    const br = parseFloat(ps.borderTopLeftRadius) || 0;
+    return rgba(ps.backgroundColor).a >= 0.2 && (br >= 3 || ps.borderTopLeftRadius.includes("%"));
+  };
+  const isDotNode = (node) => {
+    if (!node || !shown(node)) return false;
+    const r = node.getBoundingClientRect();
+    if (r.width < 4 || r.width > 14 || r.height < 4 || r.height > 14) return false;
+    const t = (node.innerText || "").trim();
+    if (/^[•●·◦]$/.test(t)) return true;
+    if (node.tagName.toLowerCase() === "svg") {
+      const shapes = node.querySelectorAll("circle,ellipse,rect,path,polygon");
+      return shapes.length === 1 && shapes[0].tagName.toLowerCase() === "circle";
+    }
+    if (t.length > 0) return false;
+    const ns = css(node), br = parseFloat(ns.borderTopLeftRadius) || 0;
+    return rgba(ns.backgroundColor).a >= 0.2 && (br >= 3 || ns.borderTopLeftRadius.includes("%"));
+  };
+  const statusWordRe = /^(?:运行中|生效中|正常|在线|使用中|已完成|进行中|赏味|养豆|待处理|已暂停|已启用|已关闭|未开始|异常|故障|警告|超时|失败|成功|active|online|running|healthy|normal|enabled|live|ready|open|pending|paused|inactive|done|completed|failed|error|warning|ok)$/i;
+  const hasTokenMatch = (text, word) => {
+    const t = text.trim();
+    if (!t) return false;
+    if (t === word) return true;
+    return t.split(/[\s·•●|/,:;()\[\]【】、，。]+/).some((part) => part === word);
+  };
+  const redDotItems = [], statusEntries = [], alertPillsByWord = new Map(), flaggedStatus = new Set();
+  for (const el of all) {
+    if (el === document.body || !shown(el) || opacity(el) <= 0.05) continue;
+    if (el.matches(statusExemptSel) || el.closest(statusExemptSel)) continue;
+    if (el.matches("h1,h2,h3,h4,h5,h6") || textControl(el)) continue;
+    const raw = ownText(el);
+    const full = (el.innerText || "").trim().replace(/\s+/g, " ");
+    if (!raw || full.length < 2 || full.length > 28) continue;
+    const s = css(el), fg = rgba(s.color), bg = rgba(s.backgroundColor);
+    const parentBg = el.parentElement ? rgba(css(el.parentElement).backgroundColor) : { a: 0 };
+    const noPillBg = bg.a < 0.05 && !(parentBg.a >= 0.08 && (el.parentElement.innerText || "").trim() === full);
+    const hasDot = /^[•●·◦]/.test(raw) || isDotPseudo(css(el, "::before"))
+      || isDotNode(el.firstElementChild) || isDotNode(el.previousElementSibling);
+    if (hasDot && noPillBg && isChromatic(fg, 0.22)) {
+      if (isAlertDotHue(rgbToHsl(fg).h)) { redDotItems.push(el); }
+      else { add("aiStatusSlop", el, "圆点+彩色状态字"); flaggedStatus.add(el); }
+      continue;
+    }
+    const clean = full.replace(/^[•●·◦]\s*/, "").trim();
+    const isNumericOrMetric = /^[\d\s+\-−–—~.,:/%°$¥€£₩₹▲▼↑↓△▽年月日时分秒天周月]+$/.test(clean)
+      || /^(?:[A-Z]{3}|[$¥€£₩₹])\s*[\d,.]+(?:\s*\/\s*[A-Za-z\u4e00-\u9fa5]{1,4})?$/i.test(clean)
+      || /^[\d,.]+\s*(?:[A-Z]{3}|[元块天周月年次项条个%]|\/[A-Za-z\u4e00-\u9fa5]{1,4})$/i.test(clean);
+    if (clean.length < 2 || clean.length > 16 || isNumericOrMetric) continue;
+    const br = parseFloat(s.borderTopLeftRadius) || 0;
+    const isRoundedPill = bg.a >= 0.08 && (br >= 3 || s.borderTopLeftRadius.includes("%"));
+    const isColorPill = isRoundedPill && isNormalTint(bg, 0.18);
+    const bgChroma = Math.max(bg.r, bg.g, bg.b) - Math.min(bg.r, bg.g, bg.b);
+    const bgHsl = rgbToHsl(bg);
+    const isAlertPill = isRoundedPill && bgChroma >= 24 && bgHsl.s >= 0.18 && bgHsl.l > 0.08 && bgHsl.l < 0.96 && isRedHue(bgHsl.h);
+    if (isAlertPill) {
+      if (!alertPillsByWord.has(clean)) alertPillsByWord.set(clean, []);
+      alertPillsByWord.get(clean).push(el);
+    }
+    const isColorText = isNormalTint(fg, 0.22);
+    const isStatusLike = hasDot || isColorPill || statusWordRe.test(clean);
+    if ((isColorPill || isColorText) && isStatusLike) {
+      const row = el.closest("tr,li,[role='row'],[role='listitem'],[class~='row'],[class*='-row'],[class*='row-'],[class*='item']");
+      const list = row ? (row.closest("tbody,table,ul,ol,[role='list'],[role='grid']") || row.parentElement) : null;
+      statusEntries.push({ el, clean, isColorPill, row, list });
+    }
+  }
+  if (redDotItems.length >= 2) for (const el of redDotItems) add("aiStatusSlop", el, "重复圆点+告警字");
+  for (const [word, els] of alertPillsByWord) {
+    if (els.length < 3) continue;
+    const band = maxInBand(els);
+    if (band.length >= 3 && !band.some((el) => flaggedStatus.has(el))) {
+      add("aiStatusSlop", band[0], "同屏重复告警胶囊「" + word + "」" + band.length + " 处");
+      band.forEach((el) => flaggedStatus.add(el));
+    }
+  }
+  // 分支 2a：同列表项内副标题与状态列重复出现同一状态词
+  const rowReported = new Set();
+  for (const item of statusEntries) {
+    if (!item.row || rowReported.has(item.row) || item.clean.length < 2 || item.clean.length > 10) continue;
+    const rowOthers = [...item.row.querySelectorAll("*")].filter((n) => n !== item.el && !n.contains(item.el) && !item.el.contains(n) && shown(n) && hasTokenMatch(ownText(n), item.clean));
+    if (rowOthers.length) { add("aiStatusSlop", item.el, "同行副标题重复状态「" + item.clean + "」"); rowReported.add(item.row); flaggedStatus.add(item.el); }
+  }
+  // 分支 2b：同一列表/表格内多行出现非红色常态彩色状态词，或同屏重复相同彩色状态词/彩色胶囊 >= 2 处
+  const byList = new Map(), byWord = new Map(), pills = [];
+  for (const item of statusEntries) {
+    if (item.list && item.row) {
+      if (!byList.has(item.list)) byList.set(item.list, new Map());
+      if (!byList.get(item.list).has(item.row)) byList.get(item.list).set(item.row, item.el);
+    }
+    if (!byWord.has(item.clean)) byWord.set(item.clean, []);
+    byWord.get(item.clean).push(item.el);
+    if (item.isColorPill) pills.push(item.el);
+  }
+  for (const [, rowMap] of byList) {
+    const els = [...rowMap.values()];
+    if (els.length >= 2 && !els.some((el) => flaggedStatus.has(el))) {
+      add("aiStatusSlop", els[0], "列表重复彩色状态 " + els.length + " 行");
+      els.forEach((el) => flaggedStatus.add(el));
+    }
+  }
+  for (const [word, els] of byWord) {
+    if (els.length < 2) continue;
+    const band = maxInBand(els);
+    if (band.length >= 2 && !band.some((el) => flaggedStatus.has(el))) {
+      add("aiStatusSlop", band[0], "同屏重复彩色状态「" + word + "」" + band.length + " 处");
+      band.forEach((el) => flaggedStatus.add(el));
+    }
+  }
+  if (pills.length >= 2) {
+    const band = maxInBand(pills);
+    if (band.length >= 2 && !band.some((el) => flaggedStatus.has(el))) {
+      add("aiStatusSlop", band[0], "同屏重复彩色胶囊 " + band.length + " 处");
+    }
+  }
+
+  // 2) chunkySliders：滑条与线性进度条轨道 > 6px
+  const isSliderExempt = (el, r) => {
+    if (Math.abs(r.width - r.height) <= 8) return true; // 圆形进度环
+    if (el.querySelector("svg circle")) return true;
+    const kids = [...el.children].filter(shown);
+    if (kids.length >= 4 && kids.every((k) => k.getBoundingClientRect().width <= 16)) return true; // 音频频谱多柱
+    if (r.height >= 40 && (el.querySelector("img,canvas,[class*='clip'],[class*='thumb']") || kids.length >= 3)) return true; // 视频时间轴
+    return false;
+  };
+  for (const el of all) {
+    if (!shown(el) || opacity(el) <= 0.05) continue;
+    const r = el.getBoundingClientRect(), s = css(el);
+    if (el.tagName === "INPUT" && el.type === "range") {
+      if (r.width < 40) continue;
+      const hasBg = rgba(s.backgroundColor).a >= 0.05 || s.backgroundImage !== "none";
+      const isCustom = s.appearance === "none" || s.webkitAppearance === "none";
+      if (!isCustom || !hasBg) continue;
+      if (r.height > 6) add("chunkySliders", el, Math.round(r.height) + "px 轨道");
+    } else if (el.matches("[role='slider']")) {
+      if (r.width < 60 || isSliderExempt(el, r)) continue;
+      const tracks = [...el.querySelectorAll("*")].filter((c) => {
+        if (!shown(c)) return false;
+        const cr = c.getBoundingClientRect(), cs = css(c);
+        return cr.width >= 60 && cr.width >= r.width * 0.5 && cr.height > 6 && cr.height < 40
+          && (rgba(cs.backgroundColor).a >= 0.05 || cs.backgroundImage !== "none");
+      });
+      if (tracks.length) add("chunkySliders", el, Math.round(tracks[0].getBoundingClientRect().height) + "px 轨道");
+      else if (r.height > 6 && r.height < 40 && (rgba(s.backgroundColor).a >= 0.05 || s.backgroundImage !== "none")) {
+        add("chunkySliders", el, Math.round(r.height) + "px 轨道");
+      }
+    } else if (el.matches("progress,[role='progressbar']")) {
+      if (r.width >= 60 && r.height > 6 && !isSliderExempt(el, r)) add("chunkySliders", el, Math.round(r.height) + "px 进度条");
+    }
+  }
+
+  // 3) heavyDisplayNum：同视口带宽内 >= 3 个并列纯指标数字同时 >= 24px 且 font-weight >= 600
+  const metricNumRe = /^[+\-~$¥€£₩]?\s*\d[\d,.:/%+\-\s]*([a-zA-Z]{1,4}|小时|分钟|[天分秒次个元万亿倍%°℃])?$/u;
+  const displayNumCandidates = [];
+  for (const el of texts) {
+    if (textControl(el) || opacity(el) <= 0.05) continue;
+    if (el.closest("h1,h2,h3,button,[role='button'],header a,nav a,.logo,[class*='brand']")) continue;
+    const s = css(el), size = parseFloat(s.fontSize), weight = parseInt(s.fontWeight, 10);
+    if (!(size >= 24 && weight >= 600)) continue;
+    const txt = (el.innerText || "").trim().replace(/\s+/g, " ");
+    if (!txt || txt.length > 20 || !/\d/.test(txt) || !metricNumRe.test(txt)) continue;
+    if ([...el.children].some((c) => (c.innerText || "").trim().replace(/\s+/g, " ") === txt)) continue;
+    displayNumCandidates.push({ el, size, weight });
+  }
+  if (displayNumCandidates.length >= 3) {
+    const bandEls = maxInBand(displayNumCandidates.map((c) => c.el));
+    if (bandEls.length >= 3) {
+      const bandSet = new Set(bandEls);
+      for (const item of displayNumCandidates) {
+        if (bandSet.has(item.el)) add("heavyDisplayNum", item.el, Math.round(item.size) + "px / weight " + item.weight);
+      }
+    }
+  }
+
+  // 3b) heavyWeightOveruse：全屏非标题/非按钮正文与列表字重泛滥（按字符数加权：>=35% 用 >=600，或 >=75% 用 >=500）
+  const isBtnLink = (el) => {
+    const a = el.closest("a");
+    if (!a) return false;
+    if (a.matches("[class*='btn'],[class*='button'],[class*='cta']")) return true;
+    return rgba(css(a).backgroundColor).a >= 0.08 && !a.closest("p,li,td");
+  };
+  const weightEls = [];
+  let totalChars = 0, heavyChars = 0, mediumPlusChars = 0;
+  for (const el of texts) {
+    if (textControl(el) || opacity(el) <= 0.05) continue;
+    if (el.closest("h1,h2,h3,h4,h5,h6,dt,legend,summary,button,[role='button'],th,header a,nav a,.logo,[class*='brand']")) continue;
+    if (isBtnLink(el)) continue;
+    const txt = ownText(el).replace(/\s+/g, " ").trim();
+    if (!txt) continue;
+    const weight = parseInt(css(el).fontWeight, 10);
+    if (!Number.isFinite(weight)) continue;
+    const chars = txt.length;
+    weightEls.push({ el, weight, chars });
+    totalChars += chars;
+    if (weight >= 600) heavyChars += chars;
+    if (weight >= 500) mediumPlusChars += chars;
+  }
+  if (weightEls.length >= 8 && totalChars > 0) {
+    const heavyRatio = heavyChars / totalChars;
+    const medRatio = mediumPlusChars / totalChars;
+    if (heavyRatio >= 0.35) {
+      const first = weightEls.find((item) => item.weight >= 600);
+      add("heavyWeightOveruse", first.el, Math.round(heavyRatio * 100) + "% 文本 >=600（" + heavyChars + "/" + totalChars + " 字）");
+    } else if (medRatio >= 0.75) {
+      const first = weightEls.find((item) => item.weight >= 500);
+      add("heavyWeightOveruse", first.el, Math.round(medRatio * 100) + "% 文本 >=500（" + mediumPlusChars + "/" + totalChars + " 字）");
+    }
+  }
+
+  // 4) mobileChromeBloat：仅在 <= 480px 窄视口检测固定底导 > 5、2×2 肥胖快捷卡
+  if (innerWidth <= 480) {
+    for (const el of document.querySelectorAll("nav,[role='tablist'],[role='navigation'],footer")) {
+      if (!shown(el) || opacity(el) <= 0.05) continue;
+      const r = el.getBoundingClientRect(), s = css(el);
+      const isBottomBar = /fixed|sticky/.test(s.position) && r.bottom >= innerHeight - 32 && r.top >= innerHeight - 140;
+      if (!isBottomBar) continue;
+      const items = [...el.querySelectorAll("a,button,[role='tab'],[role='button']")].filter((i) => shown(i) && opacity(i) > 0.05);
+      if (items.length > 5) add("mobileChromeBloat", el, "底导 " + items.length + " 项");
+    }
+    for (const el of all) {
+      if (el === document.body || !shown(el) || opacity(el) <= 0.05) continue;
+      const kids = [...el.children].filter((c) => shown(c) && opacity(c) > 0.05);
+      if (kids.length !== 4 || !kids.every((k) => k.matches("a,button,[role='button']"))) continue;
+      const rects = kids.map((k) => k.getBoundingClientRect());
+      const twoByTwo = Math.abs(rects[0].top - rects[1].top) < 16 && Math.abs(rects[2].top - rects[3].top) < 16
+        && rects[2].top >= rects[0].bottom - 4 && rects.every((kr) => kr.width >= 130 && kr.height >= 72);
+      if (!twoByTwo) continue;
+      const hasBigImg = kids.some((k) => [...k.querySelectorAll("img")].some((img) => {
+        const ir = img.getBoundingClientRect(); return ir.height >= 120 || (ir.width >= 120 && ir.height >= 100);
+      }));
+      if (hasBigImg) continue;
+      const isQuickCard = kids.every((k) => {
+        const hasIcon = Boolean(k.querySelector("svg,img,i,[class*='icon']"));
+        const lines = (k.innerText || "").trim().split(/\n+/).map((x) => x.trim()).filter(Boolean);
+        return hasIcon && (lines.length >= 2 || k.querySelectorAll("p,span,div,small,strong,h3,h4").length >= 2);
+      });
+      if (isQuickCard) add("mobileChromeBloat", el, "2×2 肥胖快捷卡");
+    }
+  }
+
+  // 5) decoIconCircles：同屏 >= 3 个 20–56px 彩底圆角装饰图标壳（仅统计无文字且含 svg/i 的图标壳）
+  const decoCircles = [];
+  for (const el of all) {
+    if (el === document.body || !shown(el) || opacity(el) <= 0.05) continue;
+    if (el.matches("button,[role='button'],a,[class*='avatar'],.logo,[class*='brand']")) continue;
+    if (el.closest("header a,nav a,.logo,[class*='brand'],[class*='avatar']")) continue;
+    if (el.querySelector("img")) continue;
+    const s = css(el);
+    if (s.position === "fixed") continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 20 || r.width > 56 || r.height < 20 || r.height > 56) continue;
+    if (Math.max(r.width, r.height) / Math.min(r.width, r.height) > 1.35) continue;
+    const br = parseFloat(s.borderTopLeftRadius) || 0;
+    if (br < 8 && !s.borderTopLeftRadius.includes("%")) continue;
+    const bg = rgba(s.backgroundColor);
+    if (bg.a < 0.08) continue;
+    const { s: sat, l: lit } = rgbToHsl(bg);
+    if (sat < 0.18 || lit <= 0.05 || lit >= 0.97) continue;
+    const txt = (el.innerText || "").trim();
+    if (txt.length > 0 || !el.querySelector("svg,i")) continue;
+    decoCircles.push(el);
+  }
+  const decoSet = new Set(decoCircles);
+  const outerDeco = decoCircles.filter((el) => { for (let p = el.parentElement; p; p = p.parentElement) if (decoSet.has(p)) return false; return true; });
+  if (outerDeco.length >= 3) {
+    const band = maxInBand(outerDeco);
+    if (band.length >= 3) add("decoIconCircles", band[0], "同屏 " + band.length + " 处彩底图标圆壳");
+  }
+
+  // 6) bilingualLeakage：中文页（lang=zh* 且中文词占比 > 30%）正文混入 >= 4 连续英文词且含 >= 2 个常见英文虚词（放行 h1–h6、nav、全大写与专名串）
+  const docLang = (document.documentElement.getAttribute("lang") || "").toLowerCase();
+  if (docLang.startsWith("zh")) {
+    const bodyText = document.body.innerText || "";
+    const zhCount = (bodyText.match(/[\u4e00-\u9fff]/g) || []).length;
+    const enWords = (bodyText.match(/[A-Za-z]+/g) || []).length;
+    if (zhCount >= 10 && zhCount / (zhCount + enWords) > 0.3) {
+      const enSentenceRe = /\b[A-Za-z]+(?:['’-][A-Za-z]+)?(?:\s+[A-Za-z]+(?:['’-][A-Za-z]+)?){3,}\b/;
+      const funcWordRe = /^(?:the|and|of|to|for|with|is|are|your|in|a|an|our|from|that|this)$/i;
+      const textWithoutCode = (node) => {
+        let out = "";
+        for (const ch of node.childNodes) {
+          if (ch.nodeType === 3) out += ch.textContent;
+          else if (ch.nodeType === 1 && !ch.matches("code,pre,script,style,svg")) out += " " + textWithoutCode(ch);
+        }
+        return out.replace(/\s+/g, " ").trim();
+      };
+      for (const el of document.querySelectorAll("p,blockquote,figcaption")) {
+        if (!shown(el) || opacity(el) <= 0.05 || el.closest("h1,h2,h3,h4,h5,h6,nav,code,pre,[aria-hidden='true'],#oil-mark")) continue;
+        const m = textWithoutCode(el).match(enSentenceRe);
+        if (!m) continue;
+        const seg = m[0];
+        if (/^[A-Z0-9\s'’-]+$/.test(seg)) continue;
+        const words = seg.split(/\s+/);
+        if (words.every((w) => /^[A-Z]/.test(w))) continue;
+        const funcCount = words.filter((w) => funcWordRe.test(w)).length;
+        if (funcCount >= 2) add("bilingualLeakage", el, seg.slice(0, 32));
+      }
+    }
+  }
+
   return [...found.values()];
 }
 
@@ -1063,11 +1594,30 @@ async function lint() {
 }
 const lintLine = (items) => items.map((i) => `${i.label} ${i.count} 处（${i.examples.join("，")}）`).join("；");
 
-async function settleAnimations(limit) {
+async function settleAnimations(limit, { fastFinish = false } = {}) {
   if (limit <= 0) return 0;
-  return during(`${currentContext} / 等待有限动画结束`, () => evaluate(`(async () => {
-    const start = performance.now(), limit = ${limit};
+  return during(`${currentCtx()} / 等待有限动画结束`, () => evaluate(`(async () => {
+    const start = performance.now(), limit = ${limit}, fastFinish = ${Boolean(fastFinish)};
     let waited = false;
+    if (fastFinish) {
+      // 仅快进“已经在运行且有限时长在预算内”的动画，绝不触碰静态 opacity:0 元素，保留 stuck 等 lint 检出。
+      for (let pass = 0; pass < 5; pass++) {
+        let finishedAny = false;
+        for (const a of document.getAnimations()) {
+          if ((a.playState === "running" || a.pending) && a.effect) {
+            const endTime = a.effect.getComputedTiming().endTime;
+            if (Number.isFinite(endTime) && endTime <= limit) {
+              try { a.finish(); finishedAny = true; } catch {}
+            }
+          }
+        }
+        if (!finishedAny) break;
+        await Promise.race([new Promise((ok) => requestAnimationFrame(() => ok(true))), new Promise((ok) => setTimeout(() => ok(false), 60))]);
+      }
+      const remaining = document.getAnimations().some((a) => (a.playState === "running" || a.pending) && a.effect
+        && Number.isFinite(a.effect.getComputedTiming().endTime));
+      if (!remaining) return 0;
+    }
     while (true) {
       const animations = document.getAnimations().filter((a) => (a.playState === "running" || a.pending) && a.effect
         && Number.isFinite(a.effect.getComputedTiming().endTime));
@@ -1101,7 +1651,7 @@ async function selectorClip() {
       } else {
         el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
       }
-      await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      await Promise.race([new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))), new Promise((ok) => setTimeout(ok, 120))]);
       const r = el.getBoundingClientRect();
       return { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height };
     })()`);
@@ -1134,15 +1684,37 @@ async function fullPageNote() {
   if (note && !notices.includes(note)) notices.push(note);
   return note;
 }
+const MAX_REVIEW_EDGE = 1600;
 async function screenshot(file, full, clipOverride = null) {
-  let clip = clipOverride;
+  let clip = clipOverride, contentSize = null;
   if (full) {
-    const { contentSize } = await cdp("Page.getLayoutMetrics");
+    ({ contentSize } = await cdp("Page.getLayoutMetrics"));
     clip = { x: 0, y: 0, width: Math.ceil(contentSize.width), height: Math.ceil(contentSize.height), scale: 1 };
   }
   const { data } = await cdp("Page.captureScreenshot", { format: "png", captureBeyondViewport: !!full || !!clip, ...(clip ? { clip } : {}) });
   writeFileSync(file, Buffer.from(data, "base64"));
-  return file;
+  return { file, contentSize };
+}
+async function captureReviewPack(file, { full, clipOverride = null, w, h, zoom = 1, contentSize = null } = {}) {
+  const cs = full ? (contentSize || (await cdp("Page.getLayoutMetrics")).contentSize) : null;
+  const box = full ? { x: 0, y: 0, width: Math.ceil(cs.width), height: Math.ceil(cs.height) }
+    : clipOverride ? { x: clipOverride.x, y: clipOverride.y, width: clipOverride.width, height: clipOverride.height }
+      : null;
+  const rawW = (box ? box.width : w) * zoom, rawH = (box ? box.height : h) * zoom, maxEdge = Math.max(rawW, rawH);
+  const cdpScale = maxEdge > MAX_REVIEW_EDGE ? MAX_REVIEW_EDGE / maxEdge : 1;
+  let clip = box ? { ...box, scale: cdpScale } : null;
+  if (!clip && cdpScale < 1) {
+    const pos = await evaluate("({ x: scrollX, y: scrollY })");
+    clip = { x: pos.x, y: pos.y, width: w, height: h, scale: cdpScale };
+  }
+  const { data } = await cdp("Page.captureScreenshot", {
+    format: "webp", quality: 82,
+    ...(full || clipOverride ? { captureBeyondViewport: true } : {}),
+    ...(clip ? { clip } : {}),
+  });
+  const buf = Buffer.from(data, "base64");
+  writeFileSync(file, buf);
+  return { file: basename(file), format: "webp", width: Math.max(1, Math.round(rawW * cdpScale)), height: Math.max(1, Math.round(rawH * cdpScale)), bytes: buf.length };
 }
 
 // Keep color intact: SVG icons and CSS decorations may use currentColor.
@@ -1412,7 +1984,7 @@ async function locate(selector, context, scroll = true, action = "click", params
   if (result.count) throw new Error(`${context}：匹配到 ${result.count} 个元素 ${source}，但都不可见，不能操作（${result.reasons.join("；")}）；先执行让它出现的那一步，或换成当前可见的元素；线索：${result.hints.join("；")}；例如 ${example}`);
   for (const warning of result.warnings || []) {
     const message = `${context}：${warning}`;
-    problems.push(message); console.log(`提示：${message}`);
+    getProblems().push(message); console.log(`提示：${message}`);
   }
   return result;
 }
@@ -1422,7 +1994,7 @@ async function runSteps(steps = [], observer = {}) {
   for (const [i, step] of steps.entries()) {
     const { action, selector, params } = step;
     const context = `第 ${i + 1} 步「${step.raw}」`;
-    await during(`${currentContext} / ${context}`, async () => {
+    await during(`${currentCtx()} / ${context}`, async () => {
       await observer.step?.(step, i);
       if (action === "wait") { await sleep(params.ms); return; }
       if (action === "waitfor") {
@@ -1585,8 +2157,8 @@ figcaption{margin-top:10px}</style><main>${figures}</main>`;
   writeFileSync(tmp, html);
   const width = items.length * cell + (items.length - 1) * 24 + 64;
   await setViewport(width, Math.round((cell * h) / w) + 120, 1);
-  await open(`file://${tmp}`);
-  return screenshot(file, true);
+  await open(`file://${tmp}`, 0);
+  return (await screenshot(file, true)).file;
 }
 
 // ---------- 对比图：截图还原时和参考图并排、叠加、出差异热图 ----------
@@ -1633,10 +2205,10 @@ canvas{width:100%;display:block;border-radius:8px;box-shadow:0 1px 3px #0002;bac
   });
   window.__compare = { overall: +(100 * total / (sw * sh)).toFixed(1), cells, refHeight: refH, buildHeight: build.naturalHeight };
 })().catch((e) => { window.__compare = { error: e.message }; });</script>`;
-  const tmp = browser.tempFile("compare.html");
+  const tmp = browser.tempFile(`compare-${++seq}.html`);
   writeFileSync(tmp, html);
   await setViewport(2 * 720 + 20 + 56, 900, 1);
-  await open(`file://${tmp}`);
+  await open(`file://${tmp}`, 0);
   let result = null;
   for (let i = 0; i < 50 && !result; i++) { result = await evaluate(`window.__compare || null`); if (!result) await sleep(100); }
   if (!result || result.error) throw new Error(`对比图没做出来：${result?.error || "超时"}`);
@@ -1745,8 +2317,9 @@ async function record(url, w, h, { steps = [], name = "", entry = flags.has("ent
     const frame = { name: join(dir, `${label}.jpg`), t: Date.now() / 1000, source: "Page.captureScreenshot" };
     writeFileSync(frame.name, Buffer.from(data, "base64")); return frame;
   };
+  const sid = activeSession().sessionId;
   const onFrame = (m) => {
-    if (transportFailure || m.sessionId !== sessionId || m.method !== "Page.screencastFrame") return;
+    if (transportFailure || m.sessionId !== sid || m.method !== "Page.screencastFrame") return;
     const name = join(dir, `f${String(frames.length).padStart(4, "0")}.jpg`);
     writeFileSync(name, Buffer.from(m.params.data, "base64"));
     frames.push({ name, t: Math.max(frames.at(-1)?.t || 0, m.params.metadata.timestamp), source: "Page.screencastFrame" });
@@ -1843,7 +2416,7 @@ async function record(url, w, h, { steps = [], name = "", entry = flags.has("ent
     let sequenceMessage = "";
     if (opt.frames !== undefined) {
       const samples = sequenceFrames(frames, finished, Number(opt.frames));
-      const sequence = await during(`${currentContext} / 录屏多帧序列`, () => composeImages(samples.map((frame) => ({ ...frame, label: `${(frame.timeMs / 1000).toFixed(3)} s` })), join(out, `${motion}-sequence.png`), Number(opt.columns || Math.min(4, samples.length))));
+      const sequence = await during(`${currentCtx()} / 录屏多帧序列`, () => composeImages(samples.map((frame) => ({ ...frame, label: `${(frame.timeMs / 1000).toFixed(3)} s` })), join(out, `${motion}-sequence.png`), Number(opt.columns || Math.min(4, samples.length))));
       details.sequence = { ...sequence, frames: samples.map(({ path, ...time }) => time) };
       sequenceMessage = ` 和 ${sequence.file}`;
     }
@@ -1953,7 +2526,7 @@ const MOTION_PROBE = `(() => {
 async function probeMotion(url, w, h, steps = []) {
   const { identifier } = await cdp("Page.addScriptToEvaluateOnNewDocument", { source: MOTION_PROBE });
   try {
-    problems = [];
+    clearProblems();
     await setViewport(w, h, 1);
     await open(url);
     await sleep(1200);
@@ -1998,7 +2571,7 @@ async function probeMotion(url, w, h, steps = []) {
     }
     const brief = (k, p) => k === "scroll" && !p.scrollable ? "页面不滚动，跳过滚动检查" : k === "hero" ? `首屏滚动 ${p.layers} 层在变，最大缩放 ${(p.maxSize * 100).toFixed(1)}%，最大位移 ${p.maxMove}px`
       : `${names[k]} ${p.elements} 个元素在动，最大位移 ${p.maxMove}px，透明度变化 ${p.maxOpacity}`;
-    return { phases, issues: [...problems, ...issues], message: "动效探测：" + Object.entries(phases).map(([k, p]) => brief(k, p)).join("；") };
+    return { phases, issues: [...getProblems(), ...issues], message: "动效探测：" + Object.entries(phases).map(([k, p]) => brief(k, p)).join("；") };
   } finally { await cdp("Page.removeScriptToEvaluateOnNewDocument", { identifier }); }
 }
 
@@ -2006,20 +2579,22 @@ async function probeMotion(url, w, h, steps = []) {
 const bases = [];
 for (const candidate of targets) bases.push(await resolveTarget(candidate.target));
 let base = bases[0], activeTarget = targets[0];
-const withState = (s) => {
-  const u = new URL(base);
+const withStateFor = (baseUrl, s) => {
+  const u = new URL(baseUrl);
   const query = new URLSearchParams(opt.query || "");
   for (const key of new Set(query.keys())) u.searchParams.delete(key);
   for (const [key, value] of query) u.searchParams.append(key, value);
   if (s) u.searchParams.set(opt.param, s);
   return u.toString();
 };
+const withState = (s) => withStateFor(base, s);
 const report = [], lines = [];
 const usedFiles = new Set();
 const targetShots = [];
 const autoSheet = targets.length > 1 && !flags.has("no-sheet") && (!captureMotion || flags.has("evidence"));
 if (autoSheet) usedFiles.add("sheet.png");
-const candidatePrefix = () => batchMode ? targetStem(activeTarget) : "";
+const candidatePrefixFor = (candidate) => batchMode ? targetStem(candidate) : "";
+const candidatePrefix = () => candidatePrefixFor(activeTarget);
 function reserveFamily(preferred, files) {
   let name = preferred, n = 2;
   while (files(name).some((file) => usedFiles.has(file))) name = `${preferred ? preferred + "-" : ""}${n++}`;
@@ -2027,8 +2602,20 @@ function reserveFamily(preferred, files) {
   if (name !== preferred) notices.push(`文件名冲突，已区分：${files(preferred)[0]} → ${files(name)[0]}`);
   return name;
 }
+function buildSizeGroups() {
+  const map = new Map();
+  for (const s of sizes) {
+    const key = `${s.w}x${s.h}`;
+    let entry = map.get(key);
+    if (!entry) map.set(key, entry = { w: s.w, h: s.h, hasViewport: false, hasFull: false });
+    if (s.full || flags.has("full")) entry.hasFull = true;
+    else entry.hasViewport = true;
+  }
+  return [...map.values()];
+}
+const sizeGroups = buildSizeGroups();
 saveFatalReport = (error) => {
-  report.push({ file: "browser", failed: true, issues: [...problems, error.message] });
+  report.push({ file: "browser", failed: true, issues: [...getProblems(), error.message] });
   writeFileSync(join(out, "report.json"), JSON.stringify(report, null, 2));
 };
 const evidence = flags.has("evidence");
@@ -2041,19 +2628,19 @@ function skipped(file, metadata, reason) {
   report.push({ file, ...metadata, skipped: true, issues: [reason] });
   lines.push(`${file}  ⚠ 跳过：${reason}`); progress(file, "skipped");
 }
-function retryItem(file, metadata, extra = "") {
+function retryItem(file, metadata, extra = "", targetCandidate = activeTarget) {
   const group = groups.find((g) => g.reportName === (metadata.group || "") && !(evidence && file.endsWith(".png")));
   const steps = group?.steps.length ? (group.reportName ? group.reportName + ": " : "") + group.steps.map((s) => s.raw).join("; ") : "";
   const variant = file.endsWith("-masked.png") ? " --mask" : file.endsWith("-marked.png") ? ` --mark ${quoteArg(opt.mark)}` : file.endsWith("-compare.png") ? ` --compare ${quoteArg(refImage)}` : "";
   const isSheet = file.endsWith(".png") && metadata.state === undefined && states.length > 1;
   if (autoSheet && file === "sheet.png") return `node ${quoteArg(resolve(process.argv[1]))} ${args.map(quoteArg).join(" ")} --timeout-scale 2`;
-  const command = stitching ? retryCommand : `node ${quoteArg(resolve(process.argv[1]))} ${quoteArg(activeTarget.target)} --timeout-scale 2`;
+  const command = stitching ? retryCommand : `node ${quoteArg(resolve(process.argv[1]))} ${quoteArg(targetCandidate.target)} --timeout-scale 2`;
   return command + ` --out ${quoteArg(out)}${metadata.size ? ` --size ${quoteArg(metadata.size)}` : ""}${metadata.zoom ? ` --zoom ${metadata.zoom}` : ""}` +
     (metadata.state !== null && metadata.state !== undefined ? ` --states ${quoteArg(metadata.state)} --param ${quoteArg(opt.param)}` : "") +
     (isSheet ? ` --states ${quoteArg(states.join(","))} --param ${quoteArg(opt.param)} --sheet` : "") + variant +
     (opt.selector ? ` --selector ${quoteArg(opt.selector)}` : "") + (flags.has("thumb") ? " --thumb" : "") +
     (opt.query ? ` --query ${quoteArg(opt.query)}` : "") + (steps ? ` --steps ${quoteArg(steps)}` : "") +
-    (file.startsWith("motion-probe") ? " --motion" : extra) + (flags.has("full") && file.endsWith(".png") ? " --full" : "");
+    (file.startsWith("motion-probe") ? " --motion" : extra) + ((flags.has("full") || metadata.full) && file.endsWith(".png") ? " --full" : "");
 }
 async function item(file, metadata, work, extra = "") {
   currentRetryCommand = retryItem(file, metadata, extra);
@@ -2064,84 +2651,215 @@ async function item(file, metadata, work, extra = "") {
   try { await during(file, () => work(reopened)); }
   catch (error) {
     if (transportFailure) throw error;
-    report.push({ file, ...metadata, failed: true, issues: [...problems, error.message] });
+    report.push({ file, ...metadata, failed: true, issues: [...getProblems(), error.message] });
     lines.push(`${file}  ⚠ 失败：${error.message}`); process.exitCode = 1; failed = true;
     // Ordinary one-item failures retain their old stderr diagnostic; batches can finish the rest.
     console.error(`shoot：${error.message}`);
   }
   progress(file, failed || report.slice(firstResult).some((r) => r.failed));
 }
-async function captureBatch(selectedStates, selectedZooms, selectedGroups, useMask, useSheet) {
-  for (const { w, h } of sizes) for (const zoom of selectedZooms) for (const group of selectedGroups) {
-    const shots = [], masked = [];
-    const suffix = [group.id, sizes.length > 1 ? `${w}x${h}` : "", zoom !== 1 ? `@${zoom}x` : ""].filter(Boolean).join("-");
-    for (const stateIndex of selectedStates) {
-      const state = states[stateIndex];
-      const preferred = [candidatePrefix(), batchMode && state === null ? "" : stateIds[stateIndex], suffix].filter(Boolean).join("-");
-      const name = reserveFamily(preferred, (stem) => [`${stem}.png`, ...(useMask ? [`${stem}-masked.png`] : []), ...(marks.length ? [`${stem}-marked.png`] : []), ...(refImage ? [`${stem}-compare.png`] : [])]);
-      const meta = { ...(batchMode ? { target: activeTarget.target, name: activeTarget.name || targetStem(activeTarget) } : {}), state, size: `${w}x${h}`, zoom, ...(group.reportName ? { group: group.reportName } : {}) };
-      const thumb = flags.has("thumb");
-      const settleBudget = thumb ? 300 : 2000;
-      const prepare = async () => {
-        problems = [];
-        await setViewport(w, h, zoom); await open(withState(state));
-        let waited = await settleAnimations(settleBudget);
-        await runSteps(group.steps);
-        waited += await settleAnimations(settleBudget - waited); return waited;
-      };
-      let entry;
-      const file = join(out, `${name}.png`);
-      await item(`${name}.png`, meta, async () => {
-        const animationWaitMs = await prepare();
-        const note = flags.has("full") && !selector ? await fullPageNote() : "";
-        await screenshot(file, flags.has("full"), selector ? await selectorClip() : thumb ? { x: 0, y: 0, width: w, height: h, scale: 0.5 } : null);
-        const issues = await check(), hints = thumb ? [] : await lint();
-        entry = { file: basename(file), ...meta, ...(thumb ? { thumb: true } : {}), animationWaitMs, issues, lint: hints, ...(note ? { note } : {}) };
-        lines.push(`${basename(file)}${issues.length ? "  ⚠ " + issues.join("；") : ""}${hints.length ? "  ◇ 可读性提示：" + lintLine(hints) : ""}`);
-        report.push(entry); shots.push({ path: file, label: state || "page" });
-        if (batchMode) targetShots.push({ path: file, label: [meta.name, state, suffix].filter(Boolean).join(" · ") });
-      });
-      if (!shots.some((shot) => basename(shot.path) === `${name}.png`)) {
-        for (const extra of [marks.length && "marked", useMask && "masked", refImage && "compare"].filter(Boolean)) {
-          skipped(`${name}-${extra}.png`, meta, `原截图 ${name}.png 失败，无法生成这一项`);
+
+const shotLine = (file, issues, hints) => `${file}${issues.length ? "  ⚠ " + issues.join("；") : ""}${hints.length ? "  ◇ 可读性提示：" + lintLine(hints) : ""}`;
+function planCaptureJobs(targetEntries, selectedStates, selectedZooms, selectedGroups, useMask, useSheet) {
+  const jobs = [], sheetGroups = [], wantReview = flags.has("review-pack");
+  for (const { baseUrl, candidate } of targetEntries) {
+    const prefix = candidatePrefixFor(candidate);
+    for (const { w, h, hasViewport, hasFull } of sizeGroups) {
+      const primaryIsFull = !hasViewport && hasFull, hasExtraFull = hasViewport && hasFull;
+      const primaryStemFor = (stem) => (primaryIsFull && !flags.has("full") ? `${stem}-full` : stem);
+      for (const zoom of selectedZooms) for (const group of selectedGroups) {
+        const suffix = [group.id, sizeGroups.length > 1 ? `${w}x${h}` : "", zoom !== 1 ? `@${zoom}x` : ""].filter(Boolean).join("-");
+        const groupJobIndices = [];
+        for (const stateIndex of selectedStates) {
+          const state = states[stateIndex];
+          const preferred = [prefix, batchMode && state === null ? "" : stateIds[stateIndex], suffix].filter(Boolean).join("-");
+          const name = reserveFamily(preferred, (stem) => [
+            `${primaryStemFor(stem)}.png`,
+            ...(wantReview ? [`${primaryStemFor(stem)}-review.webp`] : []),
+            ...(hasExtraFull ? [`${stem}-full.png`, ...(wantReview ? [`${stem}-full-review.webp`] : [])] : []),
+            ...(useMask ? [`${stem}-masked.png`] : []), ...(marks.length ? [`${stem}-marked.png`] : []), ...(refImage ? [`${stem}-compare.png`] : []),
+          ]);
+          const primaryStem = primaryStemFor(name);
+          const meta = { ...(batchMode ? { target: candidate.target, name: candidate.name || targetStem(candidate) } : {}), state, size: `${w}x${h}`, zoom, ...(group.reportName ? { group: group.reportName } : {}) };
+          groupJobIndices.push(jobs.length);
+          jobs.push({
+            index: jobs.length, candidate, baseUrl, url: withStateFor(baseUrl, state), w, h, zoom, group, state, suffix, name,
+            primaryFile: `${primaryStem}.png`, primaryReviewFile: wantReview ? `${primaryStem}-review.webp` : null,
+            primaryIsFull, hasExtraFull, fullFile: hasExtraFull ? `${name}-full.png` : null,
+            fullReviewFile: hasExtraFull && wantReview ? `${name}-full-review.webp` : null, useMask, meta,
+          });
         }
-        continue;
-      }
-      if (marks.length) await item(`${name}-marked.png`, meta, async (retried) => {
-        if (retried) await prepare();
-        try { await mark(); lines.push(basename(await screenshot(join(out, `${name}-marked.png`), flags.has("full"), selector ? await selectorClip() : null))); }
-        finally { if (!browserNeedsRestart) await unmark(); }
-      });
-      if (useMask) await item(`${name}-masked.png`, meta, async (retried) => {
-        if (retried) await prepare();
-        try {
-          await mask(); await sleep(60);
-          masked.push({ path: await screenshot(join(out, `${name}-masked.png`), flags.has("full"), selector ? await selectorClip() : null), label: state || "page" });
-          lines.push(`${name}-masked.png`);
-        } finally { if (!browserNeedsRestart) await evaluate(`(document.getElementById("oil-mask")?.remove(), true)`); }
-      });
-      if (refImage) await item(`${name}-compare.png`, meta, async () => {
-        const result = await compare(file, refImage, join(out, `${name}-compare.png`));
-        entry.compare = { file: result.file, overall: result.overall, cells: result.cells }; lines.push(result.message);
-      });
-    }
-    if (useSheet && !flags.has("no-sheet") && selectedStates.length > 1) {
-      const sheetSuffixParts = [group.id, sizes.length > 1 ? `${w}x${h}` : "", selectedZooms.length > 1 && zoom !== 1 ? `@${zoom}x` : ""].filter(Boolean);
-      const preferred = `${candidatePrefix() ? candidatePrefix() + "-" : ""}sheet${sheetSuffixParts.length ? "-" + sheetSuffixParts.join("-") : ""}`;
-      const sheetName = reserveFamily(preferred, (stem) => [`${stem}.png`, ...(useMask ? [`${stem}-masked.png`] : [])]);
-      const meta = { size: `${w}x${h}`, zoom, ...(group.reportName ? { group: group.reportName } : {}) };
-      if (shots.length > 1) await item(`${sheetName}.png`, meta, async () => {
-        lines.push(basename(await sheet(shots, join(out, `${sheetName}.png`), w, h)));
-      });
-      else skipped(`${sheetName}.png`, meta, `只收到 ${shots.length} 张成功截图，并排图至少需要 2 张`);
-      if (useMask) {
-        if (masked.length > 1) await item(`${sheetName}-masked.png`, meta, async () => {
-          lines.push(basename(await sheet(masked, join(out, `${sheetName}-masked.png`), w, h)));
-        });
-        else skipped(`${sheetName}-masked.png`, meta, `只收到 ${masked.length} 张成功遮字图，并排图至少需要 2 张`);
+        if (useSheet && !flags.has("no-sheet") && selectedStates.length > 1) {
+          const sheetSuffixParts = [group.id, sizeGroups.length > 1 ? `${w}x${h}` : "", selectedZooms.length > 1 && zoom !== 1 ? `@${zoom}x` : ""].filter(Boolean);
+          const preferred = `${prefix ? prefix + "-" : ""}sheet${sheetSuffixParts.length ? "-" + sheetSuffixParts.join("-") : ""}`;
+          const sheetName = reserveFamily(preferred, (stem) => [`${stem}.png`, ...(useMask ? [`${stem}-masked.png`] : [])]);
+          sheetGroups.push({ candidate, sheetName, w, h, zoom, group, useMask, meta: { size: `${w}x${h}`, zoom, ...(group.reportName ? { group: group.reportName } : {}) }, jobIndices: groupJobIndices });
+        }
       }
     }
   }
+  return { jobs, sheetGroups };
+}
+
+async function runCaptureJob(job, parallel) {
+  const { w, h, zoom, group, state, suffix, name, primaryFile, primaryReviewFile, primaryIsFull, hasExtraFull, fullFile, fullReviewFile, useMask, meta, candidate } = job;
+  const thumb = flags.has("thumb"), settleBudget = thumb ? 300 : 2000;
+  const fastStatic = !captureMotion && !flags.has("motion") && !flags.has("entry") && !evidence && !thumb && !suppliedOptions.has("wait");
+  const jobReport = [], jobLines = [], jobTargetShots = [];
+  let primaryShot = null, maskedShot = null, entry = null, sharedIssues = null, sharedHints = null, sharedAnimWait = 0;
+
+  const prepare = async () => {
+    clearProblems();
+    await setViewport(w, h, zoom);
+    await open(job.url, Number(opt.wait), { smartWait: fastStatic });
+    let waited = await settleAnimations(settleBudget, { fastFinish: fastStatic });
+    await runSteps(group.steps);
+    waited += await settleAnimations(settleBudget - waited, { fastFinish: fastStatic });
+    return waited;
+  };
+  const runSubItem = async (file, itemMeta, work) => {
+    const cmd = retryItem(file, itemMeta, "", candidate);
+    if (activeSession()) activeSession().retryCommand = cmd;
+    if (!parallel) currentRetryCommand = cmd;
+    let failed = false;
+    const reopened = !parallel && browserNeedsRestart;
+    if (reopened) await restartBrowser();
+    try { await during(file, () => work(reopened)); }
+    catch (error) {
+      if (transportFailure) throw error;
+      jobReport.push({ file, ...itemMeta, failed: true, issues: [...getProblems(), error.message] });
+      jobLines.push(`${file}  ⚠ 失败：${error.message}`); process.exitCode = 1; failed = true;
+      console.error(`shoot：${error.message}`);
+    }
+    progress(file, failed);
+    return !failed;
+  };
+
+  const primaryPath = join(out, primaryFile);
+  const primaryMeta = primaryIsFull && !flags.has("full") ? { ...meta, full: true } : meta;
+  const primaryOk = await runSubItem(primaryFile, primaryMeta, async () => {
+    sharedAnimWait = await prepare();
+    const note = primaryIsFull && !selector ? await fullPageNote() : "";
+    const clip = selector ? await selectorClip() : thumb ? { x: 0, y: 0, width: w, height: h, scale: 0.5 } : null;
+    const shotRes = await screenshot(primaryPath, primaryIsFull, clip);
+    const review = primaryReviewFile ? await captureReviewPack(join(out, primaryReviewFile), { full: primaryIsFull, clipOverride: clip, w, h, zoom, contentSize: shotRes.contentSize }) : null;
+    sharedIssues = await check();
+    sharedHints = thumb ? [] : await lint();
+    entry = { file: primaryFile, ...primaryMeta, ...(thumb ? { thumb: true } : {}), animationWaitMs: sharedAnimWait, issues: sharedIssues, lint: sharedHints, ...(note ? { note } : {}), ...(review ? { review } : {}) };
+    jobLines.push(shotLine(primaryFile, sharedIssues, sharedHints));
+    jobReport.push(entry);
+    primaryShot = { path: primaryPath, label: state || "page" };
+    if (batchMode) jobTargetShots.push({ path: primaryPath, label: [meta.name, state, suffix].filter(Boolean).join(" · ") });
+  });
+
+  if (!primaryOk) {
+    const skipSub = (skipFile, skipMeta) => {
+      const reason = `原截图 ${primaryFile} 失败，无法生成这一项`;
+      jobReport.push({ file: skipFile, ...skipMeta, skipped: true, issues: [reason] });
+      jobLines.push(`${skipFile}  ⚠ 跳过：${reason}`); progress(skipFile, "skipped");
+    };
+    if (hasExtraFull) skipSub(fullFile, { ...meta, full: true });
+    for (const extra of [marks.length && "marked", useMask && "masked", refImage && "compare"].filter(Boolean)) skipSub(`${name}-${extra}.png`, meta);
+    return { jobReport, jobLines, primaryShot, maskedShot, jobTargetShots };
+  }
+
+  // 同一次页面打开内直接连拍整页图，免去重复加载页面。
+  if (hasExtraFull) {
+    const fullMeta = { ...meta, full: true };
+    await runSubItem(fullFile, fullMeta, async (retried) => {
+      if (retried) await prepare();
+      const note = !selector ? await fullPageNote() : "";
+      const shotRes = await screenshot(join(out, fullFile), true, null);
+      const review = fullReviewFile ? await captureReviewPack(join(out, fullReviewFile), { full: true, w, h, zoom, contentSize: shotRes.contentSize }) : null;
+      jobLines.push(shotLine(fullFile, sharedIssues, sharedHints));
+      jobReport.push({ file: fullFile, ...fullMeta, animationWaitMs: sharedAnimWait, issues: sharedIssues, lint: sharedHints, ...(note ? { note } : {}), ...(review ? { review } : {}) });
+    });
+  }
+  if (marks.length) {
+    const markedFile = `${name}-marked.png`;
+    await runSubItem(markedFile, meta, async (retried) => {
+      if (retried) await prepare();
+      try { await mark(); jobLines.push(basename((await screenshot(join(out, markedFile), primaryIsFull, selector ? await selectorClip() : null)).file)); }
+      finally { if (!browserNeedsRestart && !transportFailure) await unmark(); }
+    });
+  }
+  if (useMask) {
+    const maskedFile = `${name}-masked.png`;
+    await runSubItem(maskedFile, meta, async (retried) => {
+      if (retried) await prepare();
+      try {
+        await mask(); await sleep(60);
+        maskedShot = { path: (await screenshot(join(out, maskedFile), primaryIsFull, selector ? await selectorClip() : null)).file, label: state || "page" };
+        jobLines.push(maskedFile);
+      } finally { if (!browserNeedsRestart && !transportFailure) await evaluate(`(document.getElementById("oil-mask")?.remove(), true)`); }
+    });
+  }
+  if (refImage) {
+    const compareFile = `${name}-compare.png`;
+    await runSubItem(compareFile, meta, async () => {
+      const result = await compare(primaryPath, refImage, join(out, compareFile));
+      entry.compare = { file: result.file, overall: result.overall, cells: result.cells };
+      jobLines.push(result.message);
+    });
+  }
+  return { jobReport, jobLines, primaryShot, maskedShot, jobTargetShots };
+}
+
+async function executeCapturePlan(targetEntries, selectedStates, selectedZooms, selectedGroups, useMask, useSheet) {
+  const { jobs, sheetGroups } = planCaptureJobs(targetEntries, selectedStates, selectedZooms, selectedGroups, useMask, useSheet);
+  const laneMap = new Map();
+  for (const job of jobs) {
+    const laneKey = `${job.baseUrl}\0${job.w}x${job.h}\0${job.zoom}`;
+    let lane = laneMap.get(laneKey);
+    if (!lane) laneMap.set(laneKey, lane = []);
+    lane.push(job);
+  }
+  const lanes = [...laneMap.values()];
+  const effectiveConcurrency = workerAttempt === "1" ? 1 : Math.min(maxConcurrency, lanes.length);
+  const results = new Array(jobs.length);
+
+  if (effectiveConcurrency <= 1) {
+    for (const job of jobs) results[job.index] = await runCaptureJob(job, false);
+  } else {
+    const extraSessions = [];
+    try {
+      for (let i = 1; i < effectiveConcurrency; i++) extraSessions.push(await createPageSession({ newWindow: true, isolateContext: true }));
+      let nextLane = 0;
+      await Promise.all([mainSession, ...extraSessions].map(async (sess) => {
+        while (true) {
+          const li = nextLane++;
+          if (li >= lanes.length || transportFailure) break;
+          for (const job of lanes[li]) {
+            if (transportFailure) break;
+            results[job.index] = await sessionStore.run(sess, () => runCaptureJob(job, true));
+          }
+        }
+      }));
+    } finally {
+      await Promise.all(extraSessions.map((sess) => closePageSession(sess)));
+    }
+  }
+
+  // 按规划顺序确定性回填 report、lines 与 targetShots。
+  for (const res of results) {
+    if (!res) continue;
+    report.push(...res.jobReport); lines.push(...res.jobLines); targetShots.push(...res.jobTargetShots);
+  }
+  for (const sg of sheetGroups) {
+    const shots = sg.jobIndices.map((idx) => results[idx]?.primaryShot).filter(Boolean);
+    const masked = sg.jobIndices.map((idx) => results[idx]?.maskedShot).filter(Boolean);
+    activeTarget = sg.candidate;
+    if (shots.length > 1) await item(`${sg.sheetName}.png`, sg.meta, async () => { lines.push(basename(await sheet(shots, join(out, `${sg.sheetName}.png`), sg.w, sg.h))); });
+    else skipped(`${sg.sheetName}.png`, sg.meta, `只收到 ${shots.length} 张成功截图，并排图至少需要 2 张`);
+    if (sg.useMask) {
+      if (masked.length > 1) await item(`${sg.sheetName}-masked.png`, sg.meta, async () => { lines.push(basename(await sheet(masked, join(out, `${sg.sheetName}-masked.png`), sg.w, sg.h))); });
+      else skipped(`${sg.sheetName}-masked.png`, sg.meta, `只收到 ${masked.length} 张成功遮字图，并排图至少需要 2 张`);
+    }
+  }
+}
+
+async function captureBatch(selectedStates, selectedZooms, selectedGroups, useMask, useSheet) {
+  await executeCapturePlan([{ baseUrl: base, candidate: activeTarget }], selectedStates, selectedZooms, selectedGroups, useMask, useSheet);
 }
 async function motionBatch() {
   for (const group of groups.length ? groups : [{ id: "", reportName: "", steps: [] }]) {
@@ -2161,7 +2879,7 @@ async function recording(group, entry, zoom, multipleZooms = false) {
   const meta = { state: states[0], size: `${sizes[0].w}x${sizes[0].h}`, zoom,
     ...((group.reportName || group.id) ? { group: group.reportName || group.id } : {}) };
   await item(file, meta, async () => {
-    problems = [];
+    clearProblems();
     const result = await record(withState(states[0]), sizes[0].w, sizes[0].h, { name, steps: group.steps, entry, zoom });
     lines.push(result.message);
     for (const warning of result.warnings || []) lines.push(`⚠ ${warning}`);
@@ -2169,7 +2887,14 @@ async function recording(group, entry, zoom, multipleZooms = false) {
     if (evidence && result.failed) { report.at(-1).issues.push(result.message); process.exitCode = 1; }
   }, `${opt.frames !== undefined ? ` --frames ${opt.frames}` : ""}${flags.has("record") || opt.frames === undefined ? " --record" : ""}${entry ? " --entry" : ""}`);
 }
-const shotCount = (n, z, g, mask, sheet) => sizes.length * z * g * (n * (1 + Number(mask) + Number(marks.length > 0) + Number(!!refImage)) + (sheet && !flags.has("no-sheet") && n > 1 ? 1 + Number(mask) : 0));
+const shotCount = (n, z, g, mask, sheet) => {
+  let perUnit = 0;
+  for (const sg of sizeGroups) {
+    const shotsPerState = Number(sg.hasViewport) + Number(sg.hasFull);
+    perUnit += n * (shotsPerState + Number(mask) + Number(marks.length > 0) + Number(!!refImage)) + (sheet && !flags.has("no-sheet") && n > 1 ? 1 + Number(mask) : 0);
+  }
+  return perUnit * z * g;
+};
 const batchMask = states.length > 1 || flags.has("mask");
 progressTotal = evidence
   ? (suppliedOptions.has("zoom") ? shotCount(states.length, zooms.length, 1, batchMask, states.length > 1) : shotCount(states.length, 1, 1, batchMask, states.length > 1) + shotCount(1, 1, 1, flags.has("mask"), false)) + Math.max(1, groups.length) + 1 + groups.length
@@ -2183,6 +2908,8 @@ try {
       report.push({ ...result, issues: [] });
       lines.push(`拼图：${result.file}（${result.width}×${result.height}，${result.columns} 列）`);
     });
+  } else if (!evidence && !flags.has("motion") && !captureMotion) {
+    await executeCapturePlan(targets.map((candidate, index) => ({ baseUrl: bases[index], candidate })), states.map((_, i) => i), zooms, groups.length ? groups : [{ id: "", reportName: "", steps: [] }], flags.has("mask"), flags.has("sheet"));
   } else {
     for (const [index, candidate] of targets.entries()) {
       base = bases[index]; activeTarget = candidate;
@@ -2207,13 +2934,13 @@ try {
         } else await captureBatch(states.map((_, i) => i), zooms, groups.length ? groups : [{ id: "", reportName: "", steps: [] }], flags.has("mask"), flags.has("sheet"));
       }
     }
-    if (autoSheet) {
-      if (targetShots.length > 1) await item("sheet.png", {}, async () => {
-        const result = await composeImages(targetShots, join(out, "sheet.png"), targetShots.length);
-        report.push({ ...result, issues: [] }); lines.push("sheet.png");
-      });
-      else skipped("sheet.png", {}, `只收到 ${targetShots.length} 张成功截图，并排图至少需要 2 张`);
-    }
+  }
+  if (!stitching && autoSheet) {
+    if (targetShots.length > 1) await item("sheet.png", {}, async () => {
+      const result = await composeImages(targetShots, join(out, "sheet.png"), targetShots.length);
+      report.push({ ...result, issues: [] }); lines.push("sheet.png");
+    });
+    else skipped("sheet.png", {}, `只收到 ${targetShots.length} 张成功截图，并排图至少需要 2 张`);
   }
 } catch (error) { if (!transportFailure) console.error(`shoot：${error.message}`); process.exitCode = 1; }
 writeFileSync(join(out, "report.json"), JSON.stringify(report, null, 2));
