@@ -1,11 +1,11 @@
 {
   "name": "oil-ui",
-  "version": "0.34.9",
+  "version": "0.35.3",
   "distribution": "original",
   "source": {
     "repository": "https://github.com/oil-oil/oil-ui",
-    "commit": "6cfe82d22a762e02944fcabb951b3e45c30b5098",
-    "release": "v0.34.9",
+    "commit": "791ed5c30b146e90d96e02c8e6b560dd7724e525",
+    "release": "v0.35.3",
     "rootSymlinkResolved": true
   },
   "symlinkAudit": {
@@ -71,7 +71,7 @@
       }
     ]
   },
-  "fileCount": 46,
+  "fileCount": 78,
   "files": [
     {
       "path": ".gitignore",
@@ -117,32 +117,32 @@
     },
     {
       "path": "README.md",
-      "sha256": "566c9ed6d187539315d6f31023db445f5a98f114ef3d92d0e62adedce07fb29a",
-      "size": 14253,
+      "sha256": "70c667f4437213f004fc84107d67f723995d8e78fede0537476091944d577a2f",
+      "size": 17856,
       "mode": "0644"
     },
     {
       "path": "README.zh-CN.md",
-      "sha256": "bf331b3dbc1eff246444c9402c31870932f946004acab698f10e4ba55ffb548b",
-      "size": 13698,
+      "sha256": "905a0415777c44a7b1a51db7a6fa09d07d9df77c2d0221d4d6b119888662ae45",
+      "size": 17668,
       "mode": "0644"
     },
     {
       "path": "references/design-direction.md",
-      "sha256": "afb8e5b8f6e7d188d07d05f828c2607810f5a5068acd5ff047f5bbb6ebba1d9f",
-      "size": 26184,
+      "sha256": "37583073a714f7d2297080c7ead673e5074f797f6c791e777c037c60e3aec8e3",
+      "size": 26116,
       "mode": "0644"
     },
     {
       "path": "references/direction-persuasion.md",
-      "sha256": "59efd787daddd270192b4e40bed2d4059f812bcc263a1ad0a1ed1348066428d4",
-      "size": 2199,
+      "sha256": "8ad963f0cbe62f77929f793764d9d1e56362accd1b9df25e616692c74d837086",
+      "size": 2908,
       "mode": "0644"
     },
     {
       "path": "references/image-ideation.md",
-      "sha256": "e71a57973c783293e1e4b3de073009427702b5068a6f7b0db1ab40c5cf93785e",
-      "size": 22756,
+      "sha256": "102542d364c80ca19e411b293f058ed33be6c805d0ab8554a7018354cf0df852",
+      "size": 21384,
       "mode": "0644"
     },
     {
@@ -153,20 +153,20 @@
     },
     {
       "path": "references/light-path.md",
-      "sha256": "a8a7f5e4e5ef08a857b105f329a60ed4b0e62e451e82a4f841343b52f2330685",
-      "size": 5908,
+      "sha256": "f491e2b17fcde52d68ed6a2b5ba0d5c0aba9580aec602cf17eaaf4a6da6898c4",
+      "size": 5871,
       "mode": "0644"
     },
     {
       "path": "references/media.md",
-      "sha256": "f6eee6f991715e6d3ab1547736a5e15c5a6e51f8899d10a49e4c49fa8829775b",
-      "size": 20636,
+      "sha256": "dca653fe49668ccf4ae3ba7d75d48e85dda46c0e51246a7f975087606574174f",
+      "size": 19185,
       "mode": "0644"
     },
     {
       "path": "references/motion.md",
-      "sha256": "d8b85f8e83faa32dd032baac9ac83da9e27838bb543d111e81a2d943ef0c5af7",
-      "size": 11888,
+      "sha256": "4c34132543afa01188d9504e55ffba7fdbfb3885d7de5f3d6ea439aacacc4d2b",
+      "size": 11991,
       "mode": "0644"
     },
     {
@@ -177,14 +177,14 @@
     },
     {
       "path": "references/reviewer-manual.md",
-      "sha256": "cce297fa183f7ebf7a609a43a9ed505d73e3cdf30e2b0d79df007ea367377a48",
-      "size": 11373,
+      "sha256": "a535e67ad30b0e3f4391924db0b320ff6b4bda813da593901c567834d94fbf99",
+      "size": 10721,
       "mode": "0644"
     },
     {
       "path": "references/scroll-narrative.md",
-      "sha256": "5855d1c3e3d45e8df4b6270ceb0ed77d329c983fc07e64505b9df0e9b282b67d",
-      "size": 9882,
+      "sha256": "f4226b81c67a5c9238d27b1bf778d869467c63711e9c0888698461ce0cc482e6",
+      "size": 9835,
       "mode": "0644"
     },
     {
@@ -207,14 +207,14 @@
     },
     {
       "path": "references/tools.md",
-      "sha256": "2b8c0562c3dbe8d4df34ec4c361ddd7ecf37d7381db8573122e0e3673d4ea801",
-      "size": 11364,
+      "sha256": "28ed8679bb099e69fabdb0ab747a4d5aa968b106ef436b7ac367b710471ca1d8",
+      "size": 9565,
       "mode": "0644"
     },
     {
       "path": "references/ux-review.md",
-      "sha256": "307250dc06d139bd009d8d3e2dfbe3c30d0eb0ef0786b665c7009c630b3d9376",
-      "size": 2778,
+      "sha256": "e712725b76fc294d16ebfcd1a3834b0ff70766448809fd8a6e086acfa0d5b69b",
+      "size": 2859,
       "mode": "0644"
     },
     {
@@ -225,14 +225,14 @@
     },
     {
       "path": "references/visual-language.md",
-      "sha256": "4c153fec80fe0a35fdc018db8d23eeb368d4a876a804e2090d766a44960b17d9",
-      "size": 11071,
+      "sha256": "f96d9e419fcbd61cdcef825de4173ea580edb37ae2d1766ae2f9a4e48222a60a",
+      "size": 10679,
       "mode": "0644"
     },
     {
       "path": "references/visual-review.md",
-      "sha256": "752a70db9c5e43898200e77adf979d176f7e7121b76831de44691f8b1563d942",
-      "size": 4325,
+      "sha256": "3594494fb0fcd89e502ef707091a21986cd52c4a312c36cf8a3c8bc5e6729e9a",
+      "size": 4174,
       "mode": "0644"
     },
     {
@@ -261,8 +261,8 @@
     },
     {
       "path": "scripts/chrome.mjs",
-      "sha256": "dcdc40740e541c97dc467f28f3430edc632469545504fdc165f633383ea01de3",
-      "size": 6679,
+      "sha256": "0df82ea5b401f94aed4b0dce184140f8d2d85e313a2ab5a5e39e6e0784fba05d",
+      "size": 6678,
       "mode": "0644"
     },
     {
@@ -279,8 +279,8 @@
     },
     {
       "path": "scripts/oiloil-image.mjs",
-      "sha256": "d9938f429e175c44e5b80ef95aaa44c78114b4cf15398eef4e5b0d60eada343d",
-      "size": 30773,
+      "sha256": "771254ccb6e13cbd815916bbbb97be4ead853152b09f77d46587117204c393eb",
+      "size": 33521,
       "mode": "0755"
     },
     {
@@ -291,14 +291,206 @@
     },
     {
       "path": "scripts/shoot.mjs",
-      "sha256": "a4b0440a99ed01fcedeed7915a801020466ed18816502a1fdee2cf6aa125d5cb",
-      "size": 148898,
+      "sha256": "3b370d4576d34fb275be14c6d7095f013741b243f92cbfadeaba217a6b2c8faf",
+      "size": 191504,
       "mode": "0644"
     },
     {
       "path": "SKILL.md",
-      "sha256": "0c5f9568f98061b5771f8067f2ea58607e43c6746b9e1a312eaf661a62db40a6",
-      "size": 14486,
+      "sha256": "c39f8b933db047e989a855a950d80fccf61b6432fd0c9a3a2ed0e275bfe2c18d",
+      "size": 14656,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/assets/motion-kit.js",
+      "sha256": "7b1663795e69306f1d92cd265668f44ac05d61551430460fd0a21bc1984ea663",
+      "size": 19404,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/assets/water.js",
+      "sha256": "c51cbb376183e3890cf36334da650b4a81f4d675322e113817fe95b2a925ea75",
+      "size": 4980,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/LICENSE",
+      "sha256": "d44a3ca218007a85d3be41a0b76553d746e42336c7a63c6c6687d2619199c3c4",
+      "size": 1064,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/README.md",
+      "sha256": "687db854b123e1a5aa24353786c221d665d3ecd2d80f78b1a13fbf68f8038872",
+      "size": 2608,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/check.md",
+      "sha256": "1f14471badd6f8828052572fc4d8ee263dddf5a13ea75d246c09d20748026b22",
+      "size": 11227,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/coverage.md",
+      "sha256": "1c81c7377341bc94a9d93b376073293bdb58d4be950851fcbee39ebf274c6677",
+      "size": 16735,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/feel.md",
+      "sha256": "ba4fef8de7af7f8db2bfb5c3124e07f25bd12ac6cf232f512bcc176a34dd8d13",
+      "size": 5549,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/kit.md",
+      "sha256": "6c838808d08689a1de364e9b86b13dd4e5bef4194eb12dd32c697427257b8844",
+      "size": 21970,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/patterns-ai.md",
+      "sha256": "3087da657e62d6929096dd01566ee1be00ad7c54f49c36e7f55db75555b570b4",
+      "size": 22464,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/patterns-ambient.md",
+      "sha256": "83e16cd58e9dd294271bd5b766e84b461564dffd60b9b8d7e7974da306ab1392",
+      "size": 17947,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/patterns-card.md",
+      "sha256": "2765ab99e0c52d460a6738f3ab435c2880aad20d6ff797474d01ecaa17496861",
+      "size": 32925,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/patterns-data.md",
+      "sha256": "82589d2bf95033e1fd2469cc23897af99700a721d3d1f184c484284f97d0a938",
+      "size": 13086,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/patterns-delight.md",
+      "sha256": "500251f6ca5f83699d5adbbae4932396c0c01137240a6584cc62069a26710e96",
+      "size": 53596,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/patterns-entrance.md",
+      "sha256": "139152c0a503fc5d8d7bee4a05af5195e88169b9b6de96e35882d041b3175097",
+      "size": 12025,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/patterns-feedback.md",
+      "sha256": "355cc9ffb56f1f83c7fcbfa6c9d37cea0bbbd29fab55960f8a6c1d679e5986fb",
+      "size": 23309,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/patterns-form.md",
+      "sha256": "425b22c95e0528940d95382cd1187294d1bcf64e23c0b4b7c871f8b7fbf83cf3",
+      "size": 16701,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/patterns-game.md",
+      "sha256": "c0e504befdc4899a49d8909b743d92a095f5ed7ea27b4baf188c91eb7d00b53e",
+      "size": 16532,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/patterns-gesture.md",
+      "sha256": "f04bf3b7b5429835a47805ce5433f7483fc9ed11093151f4eb1cd03b5bfc5146",
+      "size": 34318,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/patterns-media.md",
+      "sha256": "2aa1a215890e2088377246307b73a83a8431ad3dd25bb577d5011adf96fd9d1a",
+      "size": 15922,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/patterns-navigation.md",
+      "sha256": "06b43a10fdd08bcd03172441c18217e4c098a5b138543915ae2de192040909a5",
+      "size": 31752,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/patterns-one-take.md",
+      "sha256": "5d1f14b764c864f8aa93d28746af8fd541089db759e93ff84ad2ed935d53ab68",
+      "size": 51698,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/patterns-page.md",
+      "sha256": "9d6b5d9fa0b756efa3a56284f85a7f3df050fd4f169fb210ffa3766415e3d952",
+      "size": 15277,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/patterns-scroll-story.md",
+      "sha256": "e082574438631bb43087536668e8a9b2e74645a794750ce3a64fdfbf7e26f7f4",
+      "size": 24393,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/patterns-scroll.md",
+      "sha256": "340a36d3f9f2e52d289bdff539e5d0ca78801a98c2a4ac0fada65b97f40988d6",
+      "size": 35611,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/patterns-text.md",
+      "sha256": "55aaeb8fd0b758a6dc74b8f0f23a61ecaf29c3b36cc7bba9ab27c6bf6090e6fb",
+      "size": 16995,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/patterns-transition.md",
+      "sha256": "5be37ed9618b7715b096a549930c598ee4668dd7e2a71472be7e519ebadfd2f1",
+      "size": 27271,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/patterns.md",
+      "sha256": "b0b19dd92bc2cffd6a82bececa0e8a65fcaffb8823096039d3b91ff16bea9f79",
+      "size": 8642,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/principles.md",
+      "sha256": "4f724ec193f49d46ed503eba3ad4140e3c822ca1c43a65f428e34a178b00b536",
+      "size": 14893,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/references/stacks.md",
+      "sha256": "f14ac6c8c05c4ee6aa40a300a72e506d0f06eb13f0da26c36c70ab0b565cac72",
+      "size": 17419,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/scripts/motion_check.mjs",
+      "sha256": "ed607f24c2b579d2b1e23b90e4e8e336e1e06ec0ea3eb8272e0204ac6714c4f4",
+      "size": 96533,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/scripts/spring.mjs",
+      "sha256": "e718453db07912bed411260bb45f238ae78e79f4d18870d4472316b362edfc62",
+      "size": 16326,
+      "mode": "0644"
+    },
+    {
+      "path": "skills/oil-motion-effect/SKILL.md",
+      "sha256": "a08b8d0d43c7616de019929ddb08c62aa4bd6995225d444eae2f9476565660f7",
+      "size": 8997,
       "mode": "0644"
     },
     {
@@ -327,8 +519,8 @@
     },
     {
       "path": "tests/test_oiloil_image.py",
-      "sha256": "806d09e7941f87f887220b29b1b8c1320b3329b74d7946a2bfa80b585abe3d47",
-      "size": 53576,
+      "sha256": "a375ed9c8444e90904d316c6ad3d5b266c5c30348f7c859f227b87257ceb0aa6",
+      "size": 55769,
       "mode": "0644"
     },
     {
@@ -339,8 +531,8 @@
     },
     {
       "path": "tests/test_shoot.py",
-      "sha256": "0febea73da1f769d91ff73358ba33d0d5f63ca2c2a66e26f7fb895b433ab5d30",
-      "size": 186672,
+      "sha256": "a19a686fd159ed862864005859ddf6236bf85f3745bea5472bf2564b41cc98d1",
+      "size": 235259,
       "mode": "0644"
     },
     {
