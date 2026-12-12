@@ -1,11 +1,11 @@
 {
   "name": "oil-ui",
-  "version": "0.35.3",
+  "version": "0.35.4",
   "distribution": "original",
   "source": {
     "repository": "https://github.com/oil-oil/oil-ui",
-    "commit": "791ed5c30b146e90d96e02c8e6b560dd7724e525",
-    "release": "v0.35.3",
+    "commit": "6abfc516d622e4f81ffb1a894cd004e70fc1f2ec",
+    "release": "v0.35.4",
     "rootSymlinkResolved": true
   },
   "symlinkAudit": {
@@ -141,8 +141,8 @@
     },
     {
       "path": "references/image-ideation.md",
-      "sha256": "102542d364c80ca19e411b293f058ed33be6c805d0ab8554a7018354cf0df852",
-      "size": 21384,
+      "sha256": "90e2eeec9580fd83e49a782f15c9f6c6640b4b05e2cbdecd237bd39ab2f24a4c",
+      "size": 21357,
       "mode": "0644"
     },
     {
@@ -159,8 +159,8 @@
     },
     {
       "path": "references/media.md",
-      "sha256": "dca653fe49668ccf4ae3ba7d75d48e85dda46c0e51246a7f975087606574174f",
-      "size": 19185,
+      "sha256": "0408f03c2417fc4aa66473a139bc3d36bf46df50037ad9e1244d7d00c45adc4a",
+      "size": 18821,
       "mode": "0644"
     },
     {
@@ -189,8 +189,8 @@
     },
     {
       "path": "references/style-explorer.md",
-      "sha256": "603d2fff263d67e026a8fe959ed6ed9965709540f584a62ea0b19a405f55f6ba",
-      "size": 3909,
+      "sha256": "35e5bc87eb632e8c90240aba51566eea31e192b45ea1ae2f61655efc50cd9969",
+      "size": 4324,
       "mode": "0644"
     },
     {
@@ -207,8 +207,8 @@
     },
     {
       "path": "references/tools.md",
-      "sha256": "28ed8679bb099e69fabdb0ab747a4d5aa968b106ef436b7ac367b710471ca1d8",
-      "size": 9565,
+      "sha256": "06883212976428507b8a8a5ad0f84b142918943e64a8c9053b67b616fc9c08ca",
+      "size": 10047,
       "mode": "0644"
     },
     {
@@ -261,44 +261,44 @@
     },
     {
       "path": "scripts/chrome.mjs",
-      "sha256": "0df82ea5b401f94aed4b0dce184140f8d2d85e313a2ab5a5e39e6e0784fba05d",
-      "size": 6678,
+      "sha256": "6d0b8f9d1238139d8a966e38c60a97a6dd413211a06c01bc96f32d97df6dcbfc",
+      "size": 6707,
       "mode": "0644"
     },
     {
       "path": "scripts/curate-media.mjs",
-      "sha256": "2bc60a4bd761b7082ac17d0d3e2d4bc1d4630cf763138e9f3bd291d6ceb3bdf4",
-      "size": 65277,
+      "sha256": "41798e30baffdb12e66b86301ec7e0a866b9b2336a5ae5f19cf27d897c63dde5",
+      "size": 65798,
       "mode": "0644"
     },
     {
       "path": "scripts/measure_reference.py",
-      "sha256": "7a10a0f87c2b1434d5047dea1903e7b0ec324ba539c68a448c0808c3a2aac536",
-      "size": 23122,
+      "sha256": "8d30fb74bf7d35b0fb9496cba88021a1defc613556ba8a3c17e42721448889d0",
+      "size": 24420,
       "mode": "0644"
     },
     {
       "path": "scripts/oiloil-image.mjs",
-      "sha256": "771254ccb6e13cbd815916bbbb97be4ead853152b09f77d46587117204c393eb",
-      "size": 33521,
+      "sha256": "aa2de5e68c48255761b2a45662b604885ea03b32de257cb96acd0def4ab28734",
+      "size": 37226,
       "mode": "0755"
     },
     {
       "path": "scripts/prep-image.mjs",
-      "sha256": "e886cb55c3e8e99317793fb53bc33aef1bfe4511c2c3aef66de6b48bdf107782",
-      "size": 21380,
+      "sha256": "3e2d5787de1c2dc6039e52400a02786fcb79d830b5d1c06979b47db62732f631",
+      "size": 23132,
       "mode": "0755"
     },
     {
       "path": "scripts/shoot.mjs",
-      "sha256": "3b370d4576d34fb275be14c6d7095f013741b243f92cbfadeaba217a6b2c8faf",
-      "size": 191504,
+      "sha256": "842eef69b0bef6d8eea4139cc9a7f029976f812b118e5f5319152e60482dad74",
+      "size": 191939,
       "mode": "0644"
     },
     {
       "path": "SKILL.md",
-      "sha256": "c39f8b933db047e989a855a950d80fccf61b6432fd0c9a3a2ed0e275bfe2c18d",
-      "size": 14656,
+      "sha256": "d7c53e6652affaa30213400f247da9498b6099ed58c089ba6419bd33840f42e1",
+      "size": 13627,
       "mode": "0644"
     },
     {
@@ -489,7 +489,7 @@
     },
     {
       "path": "skills/oil-motion-effect/SKILL.md",
-      "sha256": "a08b8d0d43c7616de019929ddb08c62aa4bd6995225d444eae2f9476565660f7",
+      "sha256": "7517ed5f654235156eaa3aaa879027281173ae1d03763eb36a9ab999ba0ee443",
       "size": 8997,
       "mode": "0644"
     },
@@ -507,32 +507,32 @@
     },
     {
       "path": "tests/test_curate_media.py",
-      "sha256": "20244105f024df559569c56caae0977af50d15c4eeee2fc9571e66000fd1981d",
-      "size": 28795,
+      "sha256": "91bc4357473a15faded9fba2746e695e4420c68a8e30c9b2458225f4fb1a105c",
+      "size": 30508,
       "mode": "0644"
     },
     {
       "path": "tests/test_measure_reference.py",
-      "sha256": "a16ebe5ea0b4321d22267f61e5cbea92e30fc79513a626bac7678ec36333b9ce",
-      "size": 4674,
+      "sha256": "2ef7944f62e1545e7b9623130a8503c909fb433285c5cf3451ae9415972b79b4",
+      "size": 11414,
       "mode": "0644"
     },
     {
       "path": "tests/test_oiloil_image.py",
-      "sha256": "a375ed9c8444e90904d316c6ad3d5b266c5c30348f7c859f227b87257ceb0aa6",
-      "size": 55769,
+      "sha256": "a07928d49c87976cce5c4baa3681bcad27f1ce86c5ebc4c0b367461a81feb502",
+      "size": 60709,
       "mode": "0644"
     },
     {
       "path": "tests/test_prep_image.py",
-      "sha256": "ac182cfd9869574bca5ca64694578b9344c9b181597e06090e7135a22ec74a20",
-      "size": 13700,
+      "sha256": "8bfe5c1a8ebd3d6d80fb46e18d33d944b1e1627446c9eb1707a4eba6492f6383",
+      "size": 22367,
       "mode": "0644"
     },
     {
       "path": "tests/test_shoot.py",
-      "sha256": "a19a686fd159ed862864005859ddf6236bf85f3745bea5472bf2564b41cc98d1",
-      "size": 235259,
+      "sha256": "4cac1e5d5724873a63c3ad3dd6af46043ff3776a2597838e404608a3ced55666",
+      "size": 238173,
       "mode": "0644"
     },
     {
