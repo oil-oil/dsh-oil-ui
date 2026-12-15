@@ -4,6 +4,7 @@ import path from 'node:path'
 import { publicSkillFiles } from '../public-skill-files.mjs'
 
 export const excludedSkillNames = new Set(['.git', '.DS_Store', '__pycache__'])
+const comparisonGuide = 'docs/comparisons/oil-ui-vs-frontend-design-impeccable-ui-ux-pro-max.md'
 export const documentationOnlySkillPaths = new Set(['assets/readme', 'README.en.md', 'README.ja.md', '.github'])
 export const skillExclusionRules = Object.freeze([
   { name: '.github', reason: 'Repository maintenance and CI configuration are not part of the Skill runtime.' },
@@ -13,6 +14,7 @@ export const skillExclusionRules = Object.freeze([
   { name: '*.pyc', reason: 'Compiled Python bytecode is a regenerable cache.' },
   { name: 'assets/readme', reason: 'README showcase images are not runtime resources.' },
   { name: 'README.en.md', reason: 'Duplicate English README; README.md is retained.' },
+  { name: comparisonGuide, reason: 'The README comparison guide is not used by Skill instructions.' },
   { name: 'README.ja.md', reason: 'Japanese repository introduction; it is not linked by Skill instructions or needed at runtime.' },
 ])
 
@@ -28,7 +30,7 @@ export function toPosix(relativePath) {
 
 export function isExcludedSkillPath(relativePath, name, isDirectory) {
   if (excludedSkillNames.has(name) || documentationOnlySkillPaths.has(toPosix(relativePath))) return true
-  return !isDirectory && name.endsWith('.pyc')
+  return !isDirectory && (toPosix(relativePath) === comparisonGuide || name.endsWith('.pyc'))
 }
 
 export function assertNoProResources(paths) {
@@ -36,9 +38,9 @@ export function assertNoProResources(paths) {
   if (blocked.length) throw new Error(`Pro-only resources cannot be bundled: ${blocked.join(', ')}`)
 }
 
-export function assertPublicSkillFiles(paths, label = 'Skill tree') {
-  const expected = [...publicSkillFiles].sort()
-  if (new Set(publicSkillFiles).size !== publicSkillFiles.length) {
+export function assertPublicSkillFiles(paths, version, label = 'Skill tree') {
+  const expected = [...publicSkillFiles(version)].sort()
+  if (new Set(expected).size !== expected.length) {
     throw new Error('The reviewed public Skill file list contains duplicates.')
   }
   const actual = [...paths].sort()
@@ -76,9 +78,9 @@ export async function assertInstallRepoMatches(root, expectedRepo) {
   }
 }
 
-export async function verifySkillEntries(root, entries) {
+export async function verifySkillEntries(root, entries, version) {
   const expected = new Map(entries.map(entry => [entry.path, entry]))
-  const expectedPaths = assertPublicSkillFiles([...expected.keys()])
+  const expectedPaths = assertPublicSkillFiles([...expected.keys()], version)
   assertNoProResources(expectedPaths)
   const actualPaths = []
 
@@ -126,9 +128,10 @@ export async function verifySkillSnapshot(root, manifest) {
   if (manifest.distribution !== 'original' || 'transformVersion' in manifest) {
     throw new Error('Skill manifest must describe an unchanged original distribution. Run npm run sync:skill.')
   }
-  if (manifest.fileCount !== manifest.files.length || manifest.fileCount !== publicSkillFiles.length) {
-    throw new Error(`Manifest fileCount must equal the reviewed ${publicSkillFiles.length}-file distribution.`)
+  const reviewedCount = publicSkillFiles(manifest.version).length
+  if (manifest.fileCount !== manifest.files.length || manifest.fileCount !== reviewedCount) {
+    throw new Error(`Manifest fileCount must equal the reviewed ${reviewedCount}-file distribution.`)
   }
-  const files = await verifySkillEntries(root, manifest.files)
+  const files = await verifySkillEntries(root, manifest.files, manifest.version)
   return { fileCount: files.length, files }
 }

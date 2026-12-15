@@ -68,6 +68,8 @@ function isolatedChildEnv(root: string): NodeJS.ProcessEnv {
 async function sourceTree(root: string, name = 'oil-ui') {
   const directory = join(root, 'source');
   await cp(bundledSkill, directory, { recursive: true });
+  await writeFile(join(directory, 'scripts/check_inline_js.py'), '# inline checker fixture\n');
+  await writeFile(join(directory, 'tests/test_check_inline_js.py'), '# regression fixture\n');
   const skillPath = join(directory, 'SKILL.md');
   const raw = await readFile(skillPath, 'utf8');
   const renamed = raw.replace(/^name: oil-ui$/m, `name: ${name}`).replace(/^([ \t]*version:\s*).+$/m, "$1'0.0.1'");
@@ -165,6 +167,9 @@ describe('original Lite distribution', { timeout: 30_000 }, () => {
     const root = await pluginClone(await tempDirectory());
     const source = await sourceTree(root);
     const sourceManifestInput = await readFile(join(source, 'SKILL.md'), 'utf8');
+    const guide = 'docs/comparisons/oil-ui-vs-frontend-design-impeccable-ui-ux-pro-max.md';
+    await mkdir(join(source, 'docs/comparisons'), { recursive: true });
+    await writeFile(join(source, guide), 'comparison fixture');
     await writeFile(join(source, 'README.ja.md'), 'fictional Japanese repository introduction\n');
 
     await runVendor(root, source);
@@ -194,6 +199,9 @@ describe('original Lite distribution', { timeout: 30_000 }, () => {
       }
     };
     await walk(output);
+    expect(manifest.exclusions.paths).toContainEqual(expect.objectContaining({ path: guide }));
+    expect(paths).not.toContain(guide);
+    expect(paths).toEqual(expect.arrayContaining(['scripts/check_inline_js.py', 'tests/test_check_inline_js.py']));
     expect(paths.sort()).toEqual(manifest.files.map((file: { path: string }) => file.path).sort());
     expect(manifest.fileCount).toBe(manifest.files.length);
     for (const file of manifest.files) {
@@ -249,6 +257,19 @@ describe('original Lite distribution', { timeout: 30_000 }, () => {
         const path = join(source, 'SKILL.md');
         const raw = await readFile(path, 'utf8');
         await writeFile(path, raw.replace(/^name: oil-ui$/m, 'name: oil-ui-pro'));
+      },
+    ],
+    [
+      'an unreviewed comparison',
+      async (source: string) => {
+        await mkdir(join(source, 'docs/comparisons'), { recursive: true });
+        await writeFile(join(source, 'docs/comparisons/unknown.md'), 'unknown');
+      },
+    ],
+    [
+      'a missing inline checker',
+      async (source: string) => {
+        await rm(join(source, 'scripts/check_inline_js.py'));
       },
     ],
     [
