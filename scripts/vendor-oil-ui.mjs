@@ -223,7 +223,7 @@ async function buildSnapshot(sourceRoot, stageDirectory, stagedManifest, allowUn
   const { entries, exclusions, symlinks } = await collectFiles(sourceRoot);
   const paths = entries.map((file) => file.path);
   assertNoProResources(paths);
-  assertPublicSkillFiles(paths, 'Source paths');
+  assertPublicSkillFiles(paths, version, 'Source paths');
   entries.sort((left, right) => left.path.localeCompare(right.path));
 
   for (const entry of entries) {
@@ -262,7 +262,7 @@ async function buildSnapshot(sourceRoot, stageDirectory, stagedManifest, allowUn
     })),
   };
 
-  await verifySkillEntries(stageDirectory, entries);
+  await verifySkillEntries(stageDirectory, entries, version);
   await writeFile(stagedManifest, `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o644 });
   return manifest;
 }

@@ -1,5 +1,5 @@
 // Reviewed public runtime distribution for oil-ui.
-export const publicSkillFiles = Object.freeze([
+const files0354 = Object.freeze([
   '.gitignore',
   'LICENSE',
   'README.md',
@@ -79,3 +79,10 @@ export const publicSkillFiles = Object.freeze([
   'tests/test_shoot.py',
   'tests/test_workdir.py',
 ]);
+
+// Keep the committed snapshot verifiable until the sync PR replaces it.
+const currentFiles = Object.freeze([...files0354, 'scripts/check_inline_js.py', 'tests/test_check_inline_js.py']);
+
+export function publicSkillFiles(version) {
+  return version === '0.35.4' ? files0354 : currentFiles;
+}
