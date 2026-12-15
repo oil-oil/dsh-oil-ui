@@ -2,11 +2,11 @@
 
 # Oil UI
 
-[![GitHub Stars](https://img.shields.io/github/stars/oil-oil/oil-ui?style=flat-square&color=292e2b)](https://github.com/oil-oil/oil-ui/stargazers) [![Latest Release](https://img.shields.io/github/v/release/oil-oil/oil-ui?style=flat-square&color=4a5d4e&label=version)](https://github.com/oil-oil/oil-ui/releases) [![License: MIT](https://img.shields.io/github/license/oil-oil/oil-ui?style=flat-square&color=60675f)](LICENSE) [![skills.sh](https://img.shields.io/badge/skills.sh-install-4a5d4e?style=flat-square)](https://www.skills.sh/oil-oil/oil-ui/oil-ui) [![在线画廊](https://img.shields.io/badge/在线画廊-141_件真实作品-3d5a45?style=flat-square)](https://ui.oiloil.org/?utm_source=github&utm_medium=referral&utm_campaign=readme-zh&utm_content=badge-gallery) [![Blind Benchmark](https://img.shields.io/badge/blind_test-15_runs-5b533b?style=flat-square)](https://ui.oiloil.org/guide/ui-design-skills-tested/?utm_source=github&utm_medium=referral&utm_campaign=readme-zh&utm_content=badge-benchmark)
+[![GitHub Stars](https://img.shields.io/github/stars/oil-oil/oil-ui?style=flat-square&color=292e2b)](https://github.com/oil-oil/oil-ui/stargazers) [![Latest Release](https://img.shields.io/github/v/release/oil-oil/oil-ui?style=flat-square&color=4a5d4e&label=version)](https://github.com/oil-oil/oil-ui/releases) [![License: MIT](https://img.shields.io/github/license/oil-oil/oil-ui?style=flat-square&color=60675f)](LICENSE) [![skills.sh](https://img.shields.io/badge/skills.sh-install-4a5d4e?style=flat-square)](https://www.skills.sh/oil-oil/oil-ui/oil-ui) [![在线画廊](https://img.shields.io/badge/在线画廊-141_件真实作品-3d5a45?style=flat-square)](https://ui.oiloil.org/?utm_source=github&utm_medium=referral&utm_campaign=readme-zh&utm_content=badge-gallery) [![Skill Comparison](https://img.shields.io/badge/skill_comparison-4_skills-5b533b?style=flat-square)](https://ui.oiloil.org/guide/ui-design-skills-tested/?utm_source=github&utm_medium=referral&utm_campaign=readme-zh&utm_content=badge-benchmark)
 
 给 AI 编程 Agent 用的全流程 UI/UX 设计 Skill——覆盖**从 0 到 1 界面设计**、**按需 3 方向同屏对比**、**截图与原型还原**、**独立真实浏览器盲审**、**老项目 UI 与流程翻新**及 **`DESIGN.md` 规范治理**，支持 Claude Code、Codex、Cursor 及任意兼容 `SKILL.md` 的 Agent。
 
-**[浏览 141 件在线真实作品 →](https://ui.oiloil.org/?utm_source=github&utm_medium=referral&utm_campaign=readme-zh&utm_content=hero-cta-gallery)** · **[核心工作流](#核心工作流全景)** · **[90 秒快速上手](#快速上手)** · **[交互式原理展厅](https://ui.oiloil.org/intro/?utm_source=github&utm_medium=referral&utm_campaign=readme-zh&utm_content=hero-cta-intro)** · **[15 次匿名横评](https://ui.oiloil.org/guide/ui-design-skills-tested/?utm_source=github&utm_medium=referral&utm_campaign=readme-zh&utm_content=hero-cta-benchmark)**
+**[浏览 141 件在线真实作品 →](https://ui.oiloil.org/?utm_source=github&utm_medium=referral&utm_campaign=readme-zh&utm_content=hero-cta-gallery)** · **[核心工作流](#核心工作流全景)** · **[90 秒快速上手](#快速上手)** · **[交互式原理展厅](https://ui.oiloil.org/intro/?utm_source=github&utm_medium=referral&utm_campaign=readme-zh&utm_content=hero-cta-intro)** · **[4 款 Skill 怎么选](https://ui.oiloil.org/guide/ui-design-skills-tested/?utm_source=github&utm_medium=referral&utm_campaign=readme-zh&utm_content=hero-cta-benchmark)**
 
 <p align="center">
   <a href="https://ui.oiloil.org/?utm_source=github&utm_medium=referral&utm_campaign=readme-zh&utm_content=hero-banner"><img src="./assets/readme/hero.webp" width="100%" alt="Oil UI 实机效果：同一句 AI 建站与开发平台 Orvo 需求，生成 3 套构图、配色与视觉主角完全不同的官网首页：01 Launch Garden、02 Open Doorway、03 Side by Side"></a>
@@ -23,7 +23,7 @@ Oil UI 不只用于多方向对比——默认先推荐一个明确方向直接�
 | **从 0 到 1 界面设计** | 默认先推荐 1 个清晰视觉方向再编码落地，覆盖官网、移动 App、桌面工作台与独立组件 | **开源版** *（多页铺开与工作台深度规则在 Pro）* |
 | **按需 3 方向同屏对比** | 同一 brief 生成离线 HTML 对比页，选定方向后再做完整页面 | **开源版** |
 | **截图 / 原型还原与互动表现** | 按截图精准还原并补齐手机端布局；支持强手感交互节奏与实时 3D 小游戏场景 | **开源版** *（原型到工程代码映射核对在 Pro）* |
-| **独立真实浏览器盲审与 UX 走查** | 桌面 + 手机真实截图独立打分与轻量 UX 走查，只读评审不改代码 *（无看图或浏览器环境自动降级跳过）* | **开源版** *（多轮冲 9 分精修与自主风险探针在 Pro）* |
+| **独立真实浏览器盲审与 UX 走查** | 桌面 + 手机真实截图独立打分与轻量 UX 走查，只读评审不改代码 *（无看图或浏览器环境自动降级跳过）* | **开源版** *（多轮视觉精修在 Pro）* |
 | **存量老项目 UI 与流程翻新** | 盘点现状、先诊断后从共享样式与组件源头改造，区分优化 UI / 改流程 / 加新功能，不破坏业务逻辑 | **Pro** *（开源版负责意图分流）* |
 | **`DESIGN.md` 规范治理与深度打磨** | 提炼或合并冲突规范为单一 `DESIGN.md`、结构化多轮回改、单组件极致打磨 | **Pro** *（开源版负责排查规范冲突）* |
 | **配套专项 Skill** | 免费开源动效与逐帧手感检查（`oil-motion-effect`）；随 Pro 免费附赠的艺术感品牌官网（`oil-art-landing`） | **`oil-motion-effect`：开源版** · **`oil-art-landing`：Pro** |
@@ -120,9 +120,10 @@ npx skills add oil-oil/oil-ui --full-depth --skill oil-motion-effect
 
 **[查看动效交互演示与说明 →](https://ui.oiloil.org/motion-effect/?utm_source=github&utm_medium=referral&utm_campaign=readme-zh&utm_content=motion-effect)**
 
-### 5. 实测横评与实战指南
+### 5. 对比与实战指南
 
-- **[4 款 UI 设计 Skill 实测对比（15 次独立生成 + 在线 Demo）](https://ui.oiloil.org/guide/ui-design-skills-tested/?utm_source=github&utm_medium=referral&utm_campaign=readme-zh&utm_content=guide-benchmark)**：同模型同题测试 Oil UI、`frontend-design`、`UI UX Pro Max`、`Impeccable` 与无 Skill 对照，公开 15 次匿名视觉评分、功能验收细节与真机演示。
+- **[4 款 UI 设计 Skill 怎么选](https://ui.oiloil.org/guide/ui-design-skills-tested/?utm_source=github&utm_medium=referral&utm_campaign=readme-zh&utm_content=guide-benchmark)**：按能力对比 Oil UI、`frontend-design`、`UI UX Pro Max` 与 `Impeccable`，附四款按同一份需求生成的原始页面和截图。
+- **[客观对比文档：Oil UI vs. frontend-design vs. Impeccable vs. UI UX Pro Max](docs/comparisons/oil-ui-vs-frontend-design-impeccable-ui-ux-pro-max.md)**：一张能力表列出版本、价格、依赖与安装命令。竞品在零依赖、内置风格资料和精修命令上更强，文档也写明了 Oil UI 不适合的情况。由 Oil UI 维护团队撰写，资料于 2026-12-13 核对。
 - **[已有项目 UI 改造与体验翻新指南](https://ui.oiloil.org/guide/existing-project-ui-renovation/?utm_source=github&utm_medium=referral&utm_campaign=readme-zh&utm_content=guide-renovation)**：在不改坏原有接口和校验逻辑的前提下，按「清噪音、调布局、省步骤」分三步翻新老项目，并提炼全站共用的 `DESIGN.md`。
 - **[如何去掉 AI 界面的“塑料感”](https://ui.oiloil.org/guide/fix-ai-ui-slop/?utm_source=github&utm_medium=referral&utm_campaign=readme-zh&utm_content=guide-antislop)**：逐项拆解胶囊眉标、左侧粗彩条、三层套娃卡片与生造假指标，附可直接放进提示词的减法清单。
 - **Agent 与场景实战**：[Claude Code 指南](https://ui.oiloil.org/guide/claude-code-ui-design/?utm_source=github&utm_medium=referral&utm_campaign=readme-zh&utm_content=guide-claude) · [OpenAI Codex 指南](https://ui.oiloil.org/guide/codex-ui-design/?utm_source=github&utm_medium=referral&utm_campaign=readme-zh&utm_content=guide-codex) · [官网与落地页实战](https://ui.oiloil.org/guide/landing-page-design/?utm_source=github&utm_medium=referral&utm_campaign=readme-zh&utm_content=guide-landing) · [后台与桌面工作台实战](https://ui.oiloil.org/guide/dashboard-workspace-design/?utm_source=github&utm_medium=referral&utm_campaign=readme-zh&utm_content=guide-dashboard) · [交互式方法展厅](https://ui.oiloil.org/intro/?utm_source=github&utm_medium=referral&utm_campaign=readme-zh&utm_content=guide-intro)
@@ -142,10 +143,11 @@ npx skills add oil-oil/oil-ui --full-depth --skill oil-motion-effect
 | 视觉表现：层级、字体、配色、留白、配图与滚动叙事 | ✓ | ✓ |
 | 截图精准还原与小游戏交互节奏 / 实时 3D 场景 | ✓ | ✓ |
 | 开源动效配套 Skill（`oil-motion-effect`） | ✓（手动安装） | ✓（自动安装） |
-| 独立评审 | 1 轮视觉打分 + 轻量 UX 走查 | 默认盲审 + 可选最多 3 轮冲 9 分深度打磨、方向查重与自主 UX 风险探针 |
-| 交互与可用性深度：表单、状态、弹窗与浮层、双端布局细则 | | ✓ |
+| 独立评审 | 1 轮视觉打分 + 轻量 UX 走查 | 默认盲审 + 可选最多 3 轮冲 9 分深度打磨和方向查重 |
+| 弹窗与浮层、桌面与手机布局专项 | | ✓ |
+| 业务流程设计、任务走查、中断恢复与结果核对 | 仅轻量走查 | 配套 Skill `oil-ux` |
 | 后台与工作台：按产品对象定工作区骨架，风格贯穿整页 | | ✓ |
-| 存量老项目：优化 UI、改流程、加新功能各自独立做法 | 帮你分清是哪一种 | ✓ |
+| 存量项目的视觉改造与新功能落地 | 分清任务类型 | ✓ |
 | 原型落地工程代码：组件映射表、复用现有库、并排核对 | 不整段搬运原型代码 | ✓ |
 | 设计规范治理：新项目沉淀 `DESIGN.md`，合并冲突规范 | 指出冲突位置 | ✓ |
 | 多页铺开、结构化多轮回改与单组件极致打磨 | | ✓ |
