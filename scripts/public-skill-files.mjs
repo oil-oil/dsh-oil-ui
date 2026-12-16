@@ -81,8 +81,19 @@ const files0354 = Object.freeze([
 ]);
 
 // Keep the committed snapshot verifiable until the sync PR replaces it.
-const currentFiles = Object.freeze([...files0354, 'scripts/check_inline_js.py', 'tests/test_check_inline_js.py']);
+const legacyUxFiles = new Set(['references/ux-review.md', 'references/ux-reviewer.md']);
+const files0361 = Object.freeze([...files0354, 'scripts/check_inline_js.py', 'tests/test_check_inline_js.py']);
+const currentFiles = Object.freeze(
+  [
+    ...files0361.filter((filePath) => !legacyUxFiles.has(filePath)),
+    'skills/oil-ux/LICENSE',
+    'skills/oil-ux/README.md',
+    'skills/oil-ux/SKILL.md',
+  ].sort(),
+);
 
 export function publicSkillFiles(version) {
-  return version === '0.35.4' ? files0354 : currentFiles;
+  if (version === '0.35.4') return files0354;
+  if (version === '0.36.1') return files0361;
+  return currentFiles;
 }

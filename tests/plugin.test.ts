@@ -1072,7 +1072,8 @@ it('injects the raw Pro reviewer manual for a native Pro and the Lite manual oth
     await vi.waitFor(() => expect(subSections).toHaveLength(1), { timeout: 5000 });
     expect(subSections[0]!.name).toBe('oil-ui-subagent-reviewer');
     expect(subSections[0]!.text).toContain(`${sep}references`);
-    expect(subSections[0]!.text).toContain('ux-reviewer.md');
+    expect(subSections[0]!.text).toContain('review-modes.md');
+    expect(subSections[0]!.text).not.toContain('ux-reviewer.md');
     expect(subSections[0]!.text).toContain('# 视觉与交互评审手册 (子 Agent 专用)');
     expect(subSections[0]!.text).toContain('oil_ui_shoot');
     expect(subSections[0]!.text).toContain('read_image');

@@ -70,6 +70,15 @@ async function sourceTree(root: string, name = 'oil-ui') {
   await cp(bundledSkill, directory, { recursive: true });
   await writeFile(join(directory, 'scripts/check_inline_js.py'), '# inline checker fixture\n');
   await writeFile(join(directory, 'tests/test_check_inline_js.py'), '# regression fixture\n');
+  await rm(join(directory, 'references/ux-review.md'), { force: true });
+  await rm(join(directory, 'references/ux-reviewer.md'), { force: true });
+  await mkdir(join(directory, 'skills/oil-ux'), { recursive: true });
+  await writeFile(join(directory, 'skills/oil-ux/LICENSE'), 'MIT License\n');
+  await writeFile(join(directory, 'skills/oil-ux/README.md'), '# oil-ux\n');
+  await writeFile(
+    join(directory, 'skills/oil-ux/SKILL.md'),
+    '---\nname: oil-ux\nmetadata:\n  version: "0.0.1"\n---\n# oil-ux\n',
+  );
   const skillPath = join(directory, 'SKILL.md');
   const raw = await readFile(skillPath, 'utf8');
   const renamed = raw.replace(/^name: oil-ui$/m, `name: ${name}`).replace(/^([ \t]*version:\s*).+$/m, "$1'0.0.1'");
@@ -201,7 +210,17 @@ describe('original Lite distribution', { timeout: 30_000 }, () => {
     await walk(output);
     expect(manifest.exclusions.paths).toContainEqual(expect.objectContaining({ path: guide }));
     expect(paths).not.toContain(guide);
-    expect(paths).toEqual(expect.arrayContaining(['scripts/check_inline_js.py', 'tests/test_check_inline_js.py']));
+    expect(paths).not.toContain('references/ux-review.md');
+    expect(paths).not.toContain('references/ux-reviewer.md');
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        'scripts/check_inline_js.py',
+        'tests/test_check_inline_js.py',
+        'skills/oil-ux/LICENSE',
+        'skills/oil-ux/README.md',
+        'skills/oil-ux/SKILL.md',
+      ]),
+    );
     expect(paths.sort()).toEqual(manifest.files.map((file: { path: string }) => file.path).sort());
     expect(manifest.fileCount).toBe(manifest.files.length);
     for (const file of manifest.files) {
@@ -270,6 +289,18 @@ describe('original Lite distribution', { timeout: 30_000 }, () => {
       'a missing inline checker',
       async (source: string) => {
         await rm(join(source, 'scripts/check_inline_js.py'));
+      },
+    ],
+    [
+      'a reintroduced legacy ux-review file',
+      async (source: string) => {
+        await writeFile(join(source, 'references/ux-review.md'), 'legacy ux review\n');
+      },
+    ],
+    [
+      'a missing oil-ux skill file',
+      async (source: string) => {
+        await rm(join(source, 'skills/oil-ux/SKILL.md'));
       },
     ],
     [
