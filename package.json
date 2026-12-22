@@ -1,6 +1,6 @@
 {
   "name": "dsh-oil-ui",
-  "version": "0.4.22-dev.0",
+  "version": "0.4.22",
   "description": "Oil UI 的 DeepSeek Harness 原生工具与 Skill 加载诊断插件",
   "license": "MIT",
   "author": "oil-oil",
@@ -61,12 +61,12 @@
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.5",
-    "@deepseek-ai/dsh-agent": ">=0.2.0-rc.2 <0.3.0-0",
-    "@deepseek-ai/dsh-llm": ">=0.2.0-rc.2 <0.3.0-0",
-    "@deepseek-ai/dsh-session": ">=0.2.0-rc.2 <0.3.0-0",
-    "@deepseek-ai/dsh-skill": ">=0.2.0-rc.2 <0.3.0-0",
-    "@deepseek-ai/dsh-system-prompt": ">=0.2.0-rc.2 <0.3.0-0",
-    "@deepseek-ai/dsh-tools": ">=0.2.0-rc.2 <0.3.0-0"
+    "@deepseek-ai/dsh-agent": ">=0.2.0-rc.2 <0.3.0-0 || >=0.3.0-rc.4 <0.4.0-0",
+    "@deepseek-ai/dsh-llm": ">=0.2.0-rc.2 <0.3.0-0 || >=0.3.0-rc.4 <0.4.0-0",
+    "@deepseek-ai/dsh-session": ">=0.2.0-rc.2 <0.3.0-0 || >=0.3.0-rc.4 <0.4.0-0",
+    "@deepseek-ai/dsh-skill": ">=0.2.0-rc.2 <0.3.0-0 || >=0.3.0-rc.4 <0.4.0-0",
+    "@deepseek-ai/dsh-system-prompt": ">=0.2.0-rc.2 <0.3.0-0 || >=0.3.0-rc.4 <0.4.0-0",
+    "@deepseek-ai/dsh-tools": ">=0.2.0-rc.2 <0.3.0-0 || >=0.3.0-rc.4 <0.4.0-0"
   },
   "dependencies": {
     "@deepseek-ai/schemastery": "~3.18.4",
@@ -100,7 +100,7 @@
   },
   "engines": {
     "node": ">=22.19.0",
-    "dsh": ">=0.2.1-rc.2 <0.3.0-0"
+    "dsh": ">=0.2.1-rc.2 <0.3.0-0 || >=0.3.0-rc.4 <0.4.0-0"
   },
   "packageManager": "pnpm@10.16.1"
 }

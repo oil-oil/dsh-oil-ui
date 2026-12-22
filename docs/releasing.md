@@ -88,7 +88,7 @@ Pro 仓库的 `adapters/dsh/` 只为已发布的旧插件（0.4.9 及更早）�
 
 ### 跨平台真实安装 CI
 
-`ci.yml` 的真实安装 job 独立于依赖版本的单元测试矩阵：Ubuntu / Windows，Node 24 + DSH 0.2.2-rc.1、Node 22 + DSH 0.2.1-rc.5，分别跑 web/headless。只用 npm 临时安装固定 pnpm 10.16.1 与指定 DSH 到隔离 prefix，以 README 的 tgz 安装路径启动真实 Host，不要求系统预装 pnpm。CI 结果需在实际提交推送后核对；本地 macOS 成功不能替代它。触发范围沿用 main 的 push、面向 main 的 PR 和手动 workflow_dispatch；仅推送功能分支时，在 Actions 手动选择该分支运行 `ci`，或由维护者后续创建 PR。
+`ci.yml` 的真实安装 job 独立于依赖版本的单元测试矩阵：Ubuntu / Windows，Node 24 + DSH 0.3.0-rc.4/0.2.2-rc.1、Node 22 + DSH 0.2.1-rc.5，分别跑 web/headless。只用 npm 临时安装固定 pnpm 10.16.1 与指定 DSH 到隔离 prefix，以 README 的 tgz 安装路径启动真实 Host，不要求系统预装 pnpm。CI 结果需在实际提交推送后核对；本地 macOS 成功不能替代它。触发范围沿用 main 的 push、面向 main 的 PR 和手动 workflow_dispatch；仅推送功能分支时，在 Actions 手动选择该分支运行 `ci`，或由维护者后续创建 PR。
 
 ```bash
 # 在相应 Node 下运行；默认最新受测版本

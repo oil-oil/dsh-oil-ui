@@ -66,4 +66,4 @@ GitHub 直接安装依赖已提交的 `lib/` 和 `skills/`，不能把它们当�
 - Cordis 注入 callback 只能读取声明的服务；`ctx.agents?.list()` 也需要注入 `agents`。真实冒烟必须检查插件加载错误和系统提示，并实际调用原生 read，不能只验证 Host 启动或五工具存在。
 - `DSH_SMOKE_PROFILE=headless npm run smoke:dsh` 验证 headless 原生组合；仅临时关闭模型 runner，保留 startup 服务，不把 web preset 塞入 headless。安装说明使用 npm 临时提供固定 pnpm，兼容 DSH 自身的 Node 要求，不改全局 Corepack。
 
-- 跨平台真实安装 CI 必须以 npm 临时提供固定 pnpm，使用隔离 HOME、DSH_HOME、npm prefix；覆盖 Ubuntu/Windows、Node24+DSH0.2.2-rc.1 和 Node22+DSH0.2.1-rc.5、web/headless。不得把依赖版本单元测试或仅 Host 存活当成安装通过；检查加载错误、五工具、实际原文 Skill 和原生工具，虚构 Pro，不读取凭据。Windows 通过包的 JS bin + Node 启动，不直接 spawn `.cmd`，也不借 shell 拼接用户路径。
+- 跨平台真实安装 CI 必须以 npm 临时提供固定 pnpm，使用隔离 HOME、DSH_HOME、npm prefix；覆盖 Ubuntu/Windows、Node24+DSH0.3.0-rc.4/0.2.2-rc.1 和 Node22+DSH0.2.1-rc.5、web/headless。不得把依赖版本单元测试或仅 Host 存活当成安装通过；检查加载错误、五工具、实际原文 Skill 和原生工具，虚构 Pro，不读取凭据。Windows 通过包的 JS bin + Node 启动，不直接 spawn `.cmd`，也不借 shell 拼接用户路径。
