@@ -83,7 +83,7 @@ const files0354 = Object.freeze([
 // Keep the committed snapshot verifiable until the sync PR replaces it.
 const legacyUxFiles = new Set(['references/ux-review.md', 'references/ux-reviewer.md']);
 const files0361 = Object.freeze([...files0354, 'scripts/check_inline_js.py', 'tests/test_check_inline_js.py']);
-const currentFiles = Object.freeze(
+const files0370 = Object.freeze(
   [
     ...files0361.filter((filePath) => !legacyUxFiles.has(filePath)),
     'skills/oil-ux/LICENSE',
@@ -91,9 +91,11 @@ const currentFiles = Object.freeze(
     'skills/oil-ux/SKILL.md',
   ].sort(),
 );
+const currentFiles = Object.freeze([...files0370, 'references/goal-directives.md'].sort());
 
 export function publicSkillFiles(version) {
   if (version === '0.35.4') return files0354;
   if (version === '0.36.1') return files0361;
+  if (version === '0.37.0') return files0370;
   return currentFiles;
 }
