@@ -380,7 +380,7 @@ export class DesignWorkbench {
         }
       }
       if (manifest === undefined) {
-        manifest = await defaultManifest(
+        const generated = await defaultManifest(
           {
             title: input.title?.trim() || basename(workspace) || 'Design Exploration',
             request: input.brief?.trim() || input.request?.trim() || 'Compare candidate directions side by side',
@@ -388,11 +388,13 @@ export class DesignWorkbench {
           },
           embedder,
         );
-        const firstSource = String(
-          (manifest as { candidates?: { source?: string }[] }).candidates?.[0]?.source ?? '',
-        ).replace(/\\/g, '/');
-        if (firstSource.startsWith('directions/')) manifestDir = join(workspace, 'directions');
-        else if (firstSource.startsWith('explore/')) manifestDir = join(workspace, 'explore');
+        // Python resolves sources from the manifest directory. Mixed layouts share only the workspace.
+        const folder = dirname(generated.candidates[0]!.source);
+        if (generated.candidates.every(({ source }) => dirname(source) === folder)) {
+          manifestDir = join(workspace, folder);
+          for (const candidate of generated.candidates) candidate.source = basename(candidate.source);
+        }
+        manifest = generated;
       }
     }
 
