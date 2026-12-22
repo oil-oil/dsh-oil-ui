@@ -72,6 +72,7 @@ async function sourceTree(root: string, name = 'oil-ui') {
   await writeFile(join(directory, 'tests/test_check_inline_js.py'), '# regression fixture\n');
   await rm(join(directory, 'references/ux-review.md'), { force: true });
   await rm(join(directory, 'references/ux-reviewer.md'), { force: true });
+  await writeFile(join(directory, 'references/goal-directives.md'), '# goal directives fixture\n');
   await mkdir(join(directory, 'skills/oil-ux'), { recursive: true });
   await writeFile(join(directory, 'skills/oil-ux/LICENSE'), 'MIT License\n');
   await writeFile(join(directory, 'skills/oil-ux/README.md'), '# oil-ux\n');
@@ -212,6 +213,7 @@ describe('original Lite distribution', { timeout: 30_000 }, () => {
     expect(paths).not.toContain(guide);
     expect(paths).not.toContain('references/ux-review.md');
     expect(paths).not.toContain('references/ux-reviewer.md');
+    expect(paths).toContain('references/goal-directives.md');
     expect(paths).toEqual(
       expect.arrayContaining([
         'scripts/check_inline_js.py',
