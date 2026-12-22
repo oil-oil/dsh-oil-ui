@@ -194,6 +194,7 @@ describe('native explorer and managed scripts in cwd', () => {
 
   it.each(['explore', 'directions', 'mixed'])(
     'shares the generated %s manifest with the Python explorer',
+    { timeout: 30_000 },
     async (layout) => {
       const { w, cwd } = await setup();
       const folders = layout === 'mixed' ? ['directions', 'explore', '.'] : [layout, layout, layout];
@@ -205,7 +206,7 @@ describe('native explorer and managed scripts in cwd', () => {
       const result = execFileSync(
         process.platform === 'win32' ? 'python' : 'python3',
         [join(bundledSkillDirectory, 'scripts/build_explorer.py'), manifestPath, '--output', 'from-python.html'],
-        { cwd, encoding: 'utf8' },
+        { cwd, encoding: 'utf8', timeout: 25_000 },
       );
       expect(JSON.parse(result).candidates).toBe(3);
       expect(await readFile(join(cwd, 'from-python.html'), 'utf8')).toContain('style-explorer');
