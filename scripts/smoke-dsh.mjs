@@ -338,10 +338,10 @@ function parseDshOptions(argv) {
     }
   }
   if (version || installMode) {
-    version ??= '0.2.2-rc.1';
+    version ??= '0.3.0-rc.4';
     invariant(
-      /^0\.2\.(?:1-rc\.5|2-rc\.1)$/u.test(version),
-      'Supported install smoke versions: 0.2.1-rc.5 and 0.2.2-rc.1.',
+      ['0.2.1-rc.5', '0.2.2-rc.1', '0.3.0-rc.4'].includes(version),
+      'Supported install smoke versions: 0.2.1-rc.5, 0.2.2-rc.1 and 0.3.0-rc.4.',
     );
   }
   return { installMode: installMode || Boolean(version), version };
@@ -378,14 +378,17 @@ async function installDshAndPnpm(root, isolated, version) {
 }
 
 function assertRuntimeForDsh(version) {
-  const minimum = version === '0.2.2-rc.1' ? [24, 9, 0] : [22, 19, 0];
-  const actual = process.versions.node.split('.').map(Number);
-  const supported =
-    actual[0] > minimum[0] ||
-    (actual[0] === minimum[0] && (actual[1] > minimum[1] || (actual[1] === minimum[1] && actual[2] >= minimum[2])));
+  const [major, minor, patch] = process.versions.node.split('.').map(Number);
+  const atLeast = (x, y, z) => major > x || (major === x && (minor > y || (minor === y && patch >= z)));
+  const [supported, range] =
+    version === '0.3.0-rc.4'
+      ? [(major === 24 && atLeast(24, 22, 3)) || atLeast(26, 13, 1), '^24.22.3 || >=26.13.1']
+      : version === '0.2.2-rc.1'
+        ? [atLeast(24, 9, 0), '>=24.9.0']
+        : [atLeast(22, 19, 0), '>=22.19.0'];
   invariant(
     supported,
-    `DSH ${version} requires Node >=${minimum.join('.')}; this run uses Node ${process.versions.node}. Select a compatible Node runtime and retry.`,
+    `DSH ${version} requires Node ${range}; this run uses Node ${process.versions.node}. Select a compatible Node runtime and retry.`,
   );
 }
 
@@ -702,7 +705,9 @@ async function hostMain(args) {
     const agentToolNames =
       typeof app.ctx.tools.schemas === 'function'
         ? app.ctx.tools.schemas(agent).map((tool) => tool.name)
-        : app.ctx.tools.definitions(agent).map((tool) => tool.name);
+        : typeof app.ctx.tools.getAll === 'function'
+          ? app.ctx.tools.getAll(agent).map((tool) => tool.name)
+          : app.ctx.tools.definitions(agent).map((tool) => tool.name);
     const missingTools = OIL_UI_TOOLS.filter((name) => !agentToolNames.includes(name));
     invariant(missingTools.length === 0, `Missing Oil UI tools in the Agent view: ${missingTools.join(', ')}.`);
 

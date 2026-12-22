@@ -5,7 +5,7 @@
 - Node.js 使用 `package.json#engines.node` 声明的版本，目前是 22.19.0 或更高。
 - pnpm 使用 `packageManager` 锁定的版本。
 - 截图需要 Chrome / Chromium；录屏抽帧另需 FFmpeg。
-- 本机 `image-gen` 是可选能力，需要 Python 3。没有它时，插件可在已登录 oiloil 的情况下使用后备生图。
+- 清单互通测试需要 Python 3.10+。本机 `image-gen` 是可选能力，需要 Python 3。没有它时，插件可在已登录 oiloil 的情况下使用后备生图。
 - 插件目标 Harness 版本以 `package.json#engines.dsh` 为准，不在普通测试中假定其他版本兼容。
 
 安装依赖：
@@ -127,6 +127,6 @@ dsh plugin --profile web add ./.work/dsh-oil-ui.tgz
 
 ### npm 临时运行时与跨平台安装
 
-`npm run smoke:install` 在独立 npm prefix 准备 DSH 0.2.2-rc.1 与 pnpm 10.16.1，然后复用 `smoke:dsh` 的四场景。`--dsh-version 0.2.1-rc.5` 选择旧版，Node 由调用环境提供；latest 需要 Node >=24.9.0。`DSH_SMOKE_PROFILE=headless` 选择原生 headless。CI 在 Ubuntu/Windows 分别执行两组版本和两个 profile，不改真实用户安装或全局 Corepack。下载/安装属于显式联网测试；默认离线测试只验证虚构 CLI 路径与失败处理。
+`npm run smoke:install` 在独立 npm prefix 准备 DSH 0.3.0-rc.4 与 pnpm 10.16.1，然后复用 `smoke:dsh` 的四场景。`--dsh-version 0.2.1-rc.5` 选择旧版，Node 由调用环境提供；0.3.0-rc.4 需要 Node `^24.22.3 || >=26.13.1`。`DSH_SMOKE_PROFILE=headless` 选择原生 headless。CI 在 Ubuntu/Windows 分别执行三组版本和两个 profile，不改真实用户安装或全局 Corepack。下载/安装属于显式联网测试；默认离线测试只验证虚构 CLI 路径与失败处理。
 
 进程入口通过包 manifest 的 bin 定位 JavaScript 文件，再用 Node 启动；Windows 不直接以 shell:false spawn `.cmd`。构建脚本同样优先使用 npm/pnpm 的 JS 入口，路径有空格时仍作为独立 argv 传递。错误须保留失败阶段和原始诊断，不把版本跳过、缺工具或原文加载失败当成正常。

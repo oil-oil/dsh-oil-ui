@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, rm, writeFile, mkdir, symlink, readFile, readdir, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -190,6 +191,27 @@ describe('native explorer and managed scripts in cwd', () => {
     expect(html).toContain("if(c.typography)row(t('fonts'),c.typography)");
     expect(html).toContain("if(c.concept)blocks.push(el('p','north',c.concept))");
   });
+
+  it.each(['explore', 'directions', 'mixed'])(
+    'shares the generated %s manifest with the Python explorer',
+    { timeout: 30_000 },
+    async (layout) => {
+      const { w, cwd } = await setup();
+      const folders = layout === 'mixed' ? ['directions', 'explore', '.'] : [layout, layout, layout];
+      const sources = ['a', 'b', 'c'].map((id, i) => join(folders[i]!, id + '.html'));
+      for (const folder of folders) await mkdir(join(cwd, folder), { recursive: true });
+      for (const source of sources) await writeFile(join(cwd, source), '<title>Option</title><main>Design</main>');
+      const { manifestPath } = await w.explorer(cwd);
+      expect(manifestPath).toBe(layout === 'mixed' ? 'manifest.json' : layout + '/manifest.json');
+      const result = execFileSync(
+        process.platform === 'win32' ? 'python' : 'python3',
+        [join(bundledSkillDirectory, 'scripts/build_explorer.py'), manifestPath, '--output', 'from-python.html'],
+        { cwd, encoding: 'utf8', timeout: 25_000 },
+      );
+      expect(JSON.parse(result).candidates).toBe(3);
+      expect(await readFile(join(cwd, 'from-python.html'), 'utf8')).toContain('style-explorer');
+    },
+  );
 
   it('synthesizes a manifest from explore/a.html, b.html, c.html and builds style-explorer.html in Node', async () => {
     const { w, cwd } = await setup();
