@@ -1,11 +1,11 @@
 {
   "name": "oil-ui",
-  "version": "0.37.0",
+  "version": "0.38.0",
   "distribution": "original",
   "source": {
     "repository": "https://github.com/oil-oil/oil-ui",
-    "commit": "456e6cf29db8a19c5d709aaedd8f11e5b03448c0",
-    "release": "v0.37.0",
+    "commit": "5c8578209764900df93fba6762cd74ba88e23cab",
+    "release": "v0.38.0",
     "rootSymlinkResolved": true
   },
   "symlinkAudit": {
@@ -79,7 +79,7 @@
       }
     ]
   },
-  "fileCount": 81,
+  "fileCount": 82,
   "files": [
     {
       "path": ".gitignore",
@@ -125,14 +125,14 @@
     },
     {
       "path": "README.md",
-      "sha256": "0fbbd2bce119e8a17d1356fa6ffb60caa752ecca09b00e0812fb33c304e3424c",
-      "size": 18805,
+      "sha256": "15e95c1dc6dc6a9fe8a5a1f55e0cc61926cfde7536963cacc1a2168c80ac73bd",
+      "size": 19640,
       "mode": "0644"
     },
     {
       "path": "README.zh-CN.md",
-      "sha256": "1e43b8f26aff26674c6901986d3e0c47808f7ae6db4e4a221ef81057d157da0a",
-      "size": 18496,
+      "sha256": "a92f838db4c64b2f3a3de853b74af844f002a7fc08a5d2fbc20ced96cb23a8b0",
+      "size": 19333,
       "mode": "0644"
     },
     {
@@ -145,6 +145,12 @@
       "path": "references/direction-persuasion.md",
       "sha256": "8ad963f0cbe62f77929f793764d9d1e56362accd1b9df25e616692c74d837086",
       "size": 2908,
+      "mode": "0644"
+    },
+    {
+      "path": "references/goal-directives.md",
+      "sha256": "7501750f63c0c1df71a19b8f7dfb1069173e3dfe1d45b983d9ae02f8c42b4810",
+      "size": 5907,
       "mode": "0644"
     },
     {
@@ -299,8 +305,8 @@
     },
     {
       "path": "SKILL.md",
-      "sha256": "436be39057dec7641e86c332c734cf1e1d726499b7b67348ad13b68500e2074f",
-      "size": 13641,
+      "sha256": "937439f4d690dd88d56482da0d3df93f5b33716ba700ff936a7126adea73408a",
+      "size": 14110,
       "mode": "0644"
     },
     {
@@ -491,7 +497,7 @@
     },
     {
       "path": "skills/oil-motion-effect/SKILL.md",
-      "sha256": "ece7a1ab3cbbdf33f485070d8af7a7b9c32a2227beaf69c49cac0f3cc4bd83f2",
+      "sha256": "080b1e011554632166d56396fcd2b1439f492e4342431d5ab833b53903076ac8",
       "size": 8997,
       "mode": "0644"
     },
@@ -509,7 +515,7 @@
     },
     {
       "path": "skills/oil-ux/SKILL.md",
-      "sha256": "d55a4aa7aaea712eab3d56eadcdeec8ae6b650a978c9b40a0248b05c544c3c27",
+      "sha256": "d2def08f4f4010e6a567acb4da83c37d935cef281bb2aa1851ab3de85e178083",
       "size": 8765,
       "mode": "0644"
     },
