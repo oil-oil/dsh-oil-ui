@@ -726,20 +726,25 @@ export async function loadUpstreamSkill(options: SkillOptions = {}): Promise<Ski
 // turn this provider into a second publisher of oil-ui-pro.
 export function createSkillProvider(_options: SkillOptions, control: SkillProviderControl): SkillProvider {
   const name = 'oil-ui-provider';
+  function checkAbort(signal?: AbortSignal) {
+    control.signal.throwIfAborted();
+    signal?.throwIfAborted();
+  }
   return {
     name,
     async list(lookup) {
-      control.signal.throwIfAborted();
-      lookup.signal?.throwIfAborted();
+      checkAbort(lookup.signal);
       const skill = await loadUpstreamSkill({ preferPro: false });
+      checkAbort(lookup.signal);
       return [{ ...skill, provider: name, invocation: skill.invocation!, rank: 20, locator: 'bundled-lite' }];
     },
     async get(candidate, lookup) {
       if (candidate.name !== 'oil-ui') return undefined;
-      control.signal.throwIfAborted();
-      lookup.signal?.throwIfAborted();
+      checkAbort(lookup.signal);
+      const skill = await loadUpstreamSkill({ preferPro: false });
+      checkAbort(lookup.signal);
       return {
-        ...(await loadUpstreamSkill({ preferPro: false })),
+        ...skill,
         provider: name,
         invocation: { modelInvocable: true, userInvocable: true },
       };
