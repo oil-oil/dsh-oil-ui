@@ -273,6 +273,21 @@ describe('bundled open-source Skill and local Pro activation', () => {
     expect(status.upgradeHint).toContain('filesystem Skill 目录');
   });
 
+  it('discards a bundled skill if its lookup or provider is cancelled during loading', async () => {
+    const control = new AbortController();
+    const provider = createSkillProvider({}, { signal: control.signal, invalidate: vi.fn() });
+    const lookup = new AbortController();
+    const listing = provider.list({ signal: lookup.signal });
+    lookup.abort(new Error('lookup cancelled'));
+    await expect(listing).rejects.toBe(lookup.signal.reason);
+
+    const candidates = await provider.list({});
+    if (!Array.isArray(candidates)) throw new Error('Expected a complete bundled Lite catalog');
+    const loading = provider.get(candidates[0]!, {});
+    control.abort(new Error('provider disposed'));
+    await expect(loading).rejects.toBe(control.signal.reason);
+  });
+
   it('keeps the plugin Skill provider Lite even when Pro is preferred and installed', async () => {
     const dir = await pro(join(root, 'provider-pro'), 'oil-ui-pro', 'Raw Pro body\n');
     const provider = createSkillProvider(
