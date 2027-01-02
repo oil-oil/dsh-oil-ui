@@ -117,7 +117,7 @@ DeepSeek Harness 本身已经有文件读写（`read` / `write` / `edit`）、�
 
 ## 安装
 
-DSH `0.3.0-rc.4` 请安装插件 `0.4.22` 或更新版本，Node 需满足 `^24.22.3 || >=26.13.1`。插件声明支持 `>=0.2.1-rc.2 <0.3.0-0 || >=0.3.0-rc.4 <0.4.0-0`，CI 实测 0.2.1-rc.5、0.2.2-rc.1 和 0.3.0-rc.4。Desktop 使用自带运行时。
+DSH `0.3.0-rc.4` 请安装插件 `0.4.22` 或更新版本。DSH `0.4.0-rc.1` 和 `0.4.0-rc.2` 请安装包含此次适配的 Git 快照。以上版本的 Node 需满足 `^24.22.3 || >=26.13.1`。插件声明支持 `>=0.2.1-rc.2 <0.3.0-0 || >=0.3.0-rc.4 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0`，安装测试覆盖 0.2.1-rc.5、0.2.2-rc.1、0.3.0-rc.4、0.4.0-rc.1 和 0.4.0-rc.2。Desktop 使用自带运行时。
 
 - **DSH Desktop（官方桌面客户端）**：直接在桌面端 **「设置 → 插件 → 添加插件」** 中输入 `github:oil-oil/dsh-oil-ui`（国内网络输入 `git+https://atomgit.com/oil-oil/dsh-oil-ui.git`）安装。桌面端使用独立的 `DSH_HOME`：macOS 0.12.1 位于 `~/Library/Application Support/dsh-desktop/harness`，插件实际装入其中的 `profiles/web`，并不使用终端的 `~/.dsh/profiles/web`。请勿在终端执行 `--profile desktop`。
 - **升级 DSH 后插件被跳过**，请从对应 profile 卸载旧版再重新安装。重复添加 Git 地址可能仍保留旧版本。
@@ -166,7 +166,7 @@ npm exec --yes --package=pnpm@10.16.1 -- dsh plugin --profile web add ./.work/ds
 | 现象 / 原始错误                                                          | 处理                                                                                                                                                                  |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm was not found`；`Cannot find module .../pnpm/12.18.0/bin/pnpm.cjs` | 重跑上面的 `npm exec --yes --package=pnpm@10.16.1 -- dsh ...`。安装、卸载、源码打包都使用这个入口；不必改全局 Corepack。                                              |
-| `Unsupported engine` / `EBADENGINE`                                      | DSH 0.2.2-rc.1 要求 Node >=24.9.0。0.3.0-rc.4 推荐使用 24.22.3 或更高的 24.x。                                                                                        |
+| `Unsupported engine` / `EBADENGINE`                                      | DSH 0.2.2-rc.1 要求 Node >=24.9.0。0.3.0-rc.4 和 0.4.0-rc.1/rc.2 推荐使用 24.22.3 或更高的 24.x。                                                                     |
 | `ERR_PNPM_BROKEN_METADATA_JSON`                                          | 若 npm 元数据请求发往 atomgit.com，检查 `pnpm config get registry` 并恢复正常 npm 源。AtomGit 仅用作 Git 地址。                                                       |
 | `skipping profile bundle` / `incompatible with dsh`                      | 核对提示中的包名及实际插件版本；可能是其他旧插件。升级到相容版本；不要用 `allow-version --accept-risk` 绕过检查。                                                     |
 | `missing peer @deepseek-ai/*`                                            | profile 安装时可能出现宿主提供依赖的 peer 告警。它本身不等于加载失败；以重启后无插件加载错误、五工具和实际 Skill 状态为准。不要盲目往 profile 补装另一套 DSH/Cordis。 |
