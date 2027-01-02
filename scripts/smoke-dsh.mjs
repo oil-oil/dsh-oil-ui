@@ -338,11 +338,9 @@ function parseDshOptions(argv) {
     }
   }
   if (version || installMode) {
-    version ??= '0.3.0-rc.4';
-    invariant(
-      ['0.2.1-rc.5', '0.2.2-rc.1', '0.3.0-rc.4'].includes(version),
-      'Supported install smoke versions: 0.2.1-rc.5, 0.2.2-rc.1 and 0.3.0-rc.4.',
-    );
+    const versions = ['0.2.1-rc.5', '0.2.2-rc.1', '0.3.0-rc.4', '0.4.0-rc.1', '0.4.0-rc.2'];
+    version ??= versions.at(-1);
+    invariant(versions.includes(version), `Supported install smoke versions: ${versions.join(', ')}.`);
   }
   return { installMode: installMode || Boolean(version), version };
 }
@@ -371,8 +369,10 @@ async function installDshAndPnpm(root, isolated, version) {
   const modules = path.join(isolated.dirs.npmPrefix, 'node_modules');
   const dshDirectory = path.join(modules, '@deepseek-ai', 'dsh');
   const pnpmDirectory = path.join(modules, 'pnpm');
+  const dsh = await readInstalledDshPackage(dshDirectory);
+  invariant(dsh.version === version, `Expected DSH ${version}, installed ${dsh.version}.`);
   return {
-    dsh: await readInstalledDshPackage(dshDirectory),
+    dsh,
     pnpm: { path: packageBinEntry(pnpmDirectory, 'pnpm'), source: `temporary-pnpm-${PNPM_VERSION}` },
   };
 }
@@ -381,7 +381,7 @@ function assertRuntimeForDsh(version) {
   const [major, minor, patch] = process.versions.node.split('.').map(Number);
   const atLeast = (x, y, z) => major > x || (major === x && (minor > y || (minor === y && patch >= z)));
   const [supported, range] =
-    version === '0.3.0-rc.4'
+    version === '0.3.0-rc.4' || version.startsWith('0.4.')
       ? [(major === 24 && atLeast(24, 22, 3)) || atLeast(26, 13, 1), '^24.22.3 || >=26.13.1']
       : version === '0.2.2-rc.1'
         ? [atLeast(24, 9, 0), '>=24.9.0']
